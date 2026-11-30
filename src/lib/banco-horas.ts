@@ -131,6 +131,32 @@ export type NovoPeriodo = Pick<
   "funcionario" | "cargo" | "departamento" | "periodoInicio" | "periodoFim"
 >;
 
+// Dois períodos se sobrepõem quando um começa antes de o outro terminar. Datas ISO comparam como texto.
+export function periodosSobrepostos(
+  a: Pick<EspelhoSalvo, "periodoInicio" | "periodoFim">,
+  b: Pick<EspelhoSalvo, "periodoInicio" | "periodoFim">,
+) {
+  return a.periodoInicio <= b.periodoFim && b.periodoInicio <= a.periodoFim;
+}
+
+// Regra da importação: o PDF mais recente (o último da lista) é o certo. Entre os períodos do mesmo colaborador que
+// se sobrepõem, só o último fica. Lotes com dois PDFs do mesmo colaborador e período também caem nessa regra.
+export function maisRecentesSemSobreposicao<
+  T extends Pick<EspelhoPonto, "funcionario" | "periodoInicio" | "periodoFim">,
+>(itens: T[]): T[] {
+  let mantidos: T[] = [];
+  for (const item of itens) {
+    const nome = normalizarNome(item.funcionario);
+    mantidos = [
+      ...mantidos.filter(
+        (m) => !(normalizarNome(m.funcionario) === nome && periodosSobrepostos(m, item)),
+      ),
+      item,
+    ];
+  }
+  return mantidos;
+}
+
 const chaveDoPeriodo = (e: NovoPeriodo) =>
   `${normalizarNome(e.funcionario)}|${e.periodoInicio}|${e.periodoFim}`;
 
@@ -152,6 +178,13 @@ export function novosPeriodos(espelhos: EspelhoSalvo[], hoje: string): NovoPerio
   }
   const colaboradores = [...maisRecente.values()].filter((e) => e.periodoFim >= corte);
 
+  // Quem já tem um período que se sobrepõe ao novo (um PDF importado com outras datas, por exemplo) não ganha zerado em cima.
+  const periodosDoColaborador = new Map<string, EspelhoSalvo[]>();
+  for (const e of espelhos) {
+    const chave = normalizarNome(e.funcionario);
+    periodosDoColaborador.set(chave, [...(periodosDoColaborador.get(chave) ?? []), e]);
+  }
+
   const criados: NovoPeriodo[] = [];
   // Parte do período anterior ao último, para completar quem ficou de fora do último; os que já existem são pulados.
   let fimAtual = corte;
@@ -168,7 +201,9 @@ export function novosPeriodos(espelhos: EspelhoSalvo[], hoje: string): NovoPerio
         periodoInicio: inicio,
         periodoFim: fimAtual,
       };
-      if (!existentes.has(chaveDoPeriodo(novo))) criados.push(novo);
+      const doColaborador = periodosDoColaborador.get(normalizarNome(novo.funcionario)) ?? [];
+      const sobrepoe = doColaborador.some((p) => periodosSobrepostos(p, novo));
+      if (!existentes.has(chaveDoPeriodo(novo)) && !sobrepoe) criados.push(novo);
     }
   }
   return criados;
@@ -258,18 +293,51 @@ export async function carregarEspelhos(): Promise<EspelhoSalvo[]> {
 const TAMANHO_LOTE = 100;
 const TAMANHO_LOTE_DIAS = 500;
 
-// Grava os totais lidos dos PDFs, em lotes (um pedido ao banco por lote, não um por arquivo). Se o colaborador já
-// tem esse período, os totais são atualizados, mas o que o RH digitou (saldo anterior, a pagar/descontar,
-// a compensar e observações) é mantido: essas colunas não entram no upsert.
+const TAMANHO_PAGINA_PERIODOS = 1000;
+
+// Períodos já gravados (de qualquer colaborador) que se sobrepõem ao intervalo dado, lidos em páginas.
+async function carregarPeriodosNoIntervalo(inicio: string, fim: string) {
+  const achados: {
+    id: string;
+    colaborador_nome: string;
+    periodo_inicio: string;
+    periodo_fim: string;
+  }[] = [];
+  for (let de = 0; ; de += TAMANHO_PAGINA_PERIODOS) {
+    const { data, error } = await db
+      .from("banco_horas_espelhos")
+      .select("id, colaborador_nome, periodo_inicio, periodo_fim")
+      .lte("periodo_inicio", fim)
+      .gte("periodo_fim", inicio)
+      .order("id", { ascending: true })
+      .range(de, de + TAMANHO_PAGINA_PERIODOS - 1);
+    if (error) throw error;
+    const lote = (data ?? []) as typeof achados;
+    achados.push(...lote);
+    if (lote.length < TAMANHO_PAGINA_PERIODOS) return achados;
+  }
+}
+
+// Grava os totais lidos dos PDFs, em lotes (um pedido ao banco por lote, não um por arquivo). Regra: o PDF mais
+// recente é o certo. Ele substitui os períodos do mesmo colaborador que se sobrepõem, inclusive os zerados abertos
+// automaticamente, então nada duplica. Se o colaborador já tem esse período exato, os totais são atualizados, mas o
+// que o RH digitou (saldo anterior, a pagar/descontar, a compensar e observações) é mantido: essas colunas não entram
+// no upsert.
 export async function salvarEspelhos(espelhos: EspelhoPonto[]) {
   const { data: auth } = await supabase.auth.getUser();
   const importadoPor = auth.user?.email ?? "";
 
-  // Dois PDFs do mesmo colaborador e período no mesmo lote travariam o upsert; vale o último.
-  const unicos = new Map<string, EspelhoPonto>();
-  for (const e of espelhos) unicos.set(`${e.funcionario}|${e.periodoInicio}|${e.periodoFim}`, e);
+  const escolhidos = maisRecentesSemSobreposicao(espelhos);
+  if (escolhidos.length === 0) return;
+  const inicioMaisAntigo = escolhidos.map((e) => e.periodoInicio).sort()[0] ?? "";
+  const fimMaisRecente =
+    escolhidos
+      .map((e) => e.periodoFim)
+      .sort()
+      .reverse()[0] ?? "";
+  const existentes = await carregarPeriodosNoIntervalo(inicioMaisAntigo, fimMaisRecente);
 
-  const linhas = [...unicos.values()].map((espelho) => ({
+  const linhas = escolhidos.map((espelho) => ({
     colaborador_nome: espelho.funcionario,
     colaborador_cargo: espelho.cargo,
     colaborador_departamento: espelho.departamento,
@@ -300,9 +368,34 @@ export async function salvarEspelhos(espelhos: EspelhoPonto[]) {
     }
   }
 
+  // Os períodos que se sobrepõem a um novo e não foram regravados com a mesma chave são de PDFs anteriores: saem.
+  // As horas e o que o RH digitou neles saem junto (os dias somem pela cascata).
+  const gravados = new Set(
+    escolhidos.map((e) => `${e.funcionario}|${e.periodoInicio}|${e.periodoFim}`),
+  );
+  const substituidos = existentes
+    .filter((r) => !gravados.has(`${r.colaborador_nome}|${r.periodo_inicio}|${r.periodo_fim}`))
+    .filter((r) =>
+      escolhidos.some(
+        (e) =>
+          normalizarNome(e.funcionario) === normalizarNome(r.colaborador_nome) &&
+          periodosSobrepostos(e, { periodoInicio: r.periodo_inicio, periodoFim: r.periodo_fim }),
+      ),
+    )
+    .map((r) => r.id);
+  for (let inicio = 0; inicio < substituidos.length; inicio += TAMANHO_LOTE) {
+    const { error } = await db
+      .from("banco_horas_espelhos")
+      .delete()
+      .in("id", substituidos.slice(inicio, inicio + TAMANHO_LOTE));
+    if (error) throw error;
+  }
+
   // Os dias de cada espelho, para a tela de detalhe. O tratamento da falta não entra no upsert, então se mantém.
-  const dias = [...unicos.entries()].flatMap(([chave, espelho]) => {
-    const espelhoId = ids.get(chave);
+  const dias = escolhidos.flatMap((espelho) => {
+    const espelhoId = ids.get(
+      `${espelho.funcionario}|${espelho.periodoInicio}|${espelho.periodoFim}`,
+    );
     if (!espelhoId) return [];
     return espelho.dias.map((dia) => ({
       espelho_id: espelhoId,

@@ -5,8 +5,10 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import {
   completarDepartamentos,
   encadearSaldos,
+  maisRecentesSemSobreposicao,
   normalizarNome,
   novosPeriodos,
+  periodosSobrepostos,
   type EspelhoSalvo,
 } from "./banco-horas";
 
@@ -129,5 +131,56 @@ describe("novosPeriodos", () => {
     expect(novosPeriodos([dez], "2026-12-21")[0]?.periodoFim).toBe("2027-01-20");
     const fev = periodo("jan", "2027-01-29", "2027-01-30", 0, 0);
     expect(novosPeriodos([fev], "2027-02-01")[0]?.periodoFim).toBe("2027-02-28");
+  });
+
+  it("não abre zerado em cima de um período que se sobrepõe ao que já existe", () => {
+    // Novembro importado com fim em 28/11: o zerado de 21/11 a 20/12 e o de 29/11 a 28/12 se sobreporiam a ele.
+    const outubro = periodo("out", "2026-09-21", "2026-10-20", 60, 0);
+    const novembroLongo = periodo("nov28", "2026-10-21", "2026-11-28", 0, 0);
+    expect(novosPeriodos([outubro, novembroLongo], "2026-11-30")).toEqual([]);
+  });
+});
+
+describe("periodosSobrepostos", () => {
+  it("considera sobreposto quando os intervalos se tocam", () => {
+    expect(
+      periodosSobrepostos(
+        { periodoInicio: "2026-10-21", periodoFim: "2026-11-20" },
+        { periodoInicio: "2026-10-21", periodoFim: "2026-11-28" },
+      ),
+    ).toBe(true);
+    expect(
+      periodosSobrepostos(
+        { periodoInicio: "2026-09-21", periodoFim: "2026-10-20" },
+        { periodoInicio: "2026-10-21", periodoFim: "2026-11-20" },
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("maisRecentesSemSobreposicao", () => {
+  const pdf = (nome: string, inicio: string, fim: string) => ({
+    funcionario: nome,
+    periodoInicio: inicio,
+    periodoFim: fim,
+  });
+
+  it("o último PDF substitui o anterior do mesmo colaborador com período sobreposto", () => {
+    const antigo = pdf("ADALGIZA ARGÔLO DE SOUZA", "2026-10-21", "2026-11-20");
+    const novo = pdf("ADALGIZA ARGÔLO DE SOUZA", "2026-10-21", "2026-11-28");
+    expect(maisRecentesSemSobreposicao([antigo, novo])).toEqual([novo]);
+  });
+
+  it("compara o nome sem acento e sem espaços extras", () => {
+    const a = pdf("ADALGIZA ARGOLO DE SOUZA", "2026-10-21", "2026-11-20");
+    const b = pdf("ADALGIZA  ARGÔLO DE SOUZA", "2026-10-21", "2026-11-28");
+    expect(maisRecentesSemSobreposicao([a, b])).toEqual([b]);
+  });
+
+  it("mantém períodos que não se sobrepõem e colaboradores diferentes", () => {
+    const outubro = pdf("ANA SOUZA", "2026-09-21", "2026-10-20");
+    const novembro = pdf("ANA SOUZA", "2026-10-21", "2026-11-20");
+    const bia = pdf("BIA LIMA", "2026-10-21", "2026-11-20");
+    expect(maisRecentesSemSobreposicao([outubro, novembro, bia])).toEqual([outubro, novembro, bia]);
   });
 });
