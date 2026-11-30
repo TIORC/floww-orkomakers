@@ -486,6 +486,46 @@ export async function excluirEspelho(id: string) {
   if (error) throw error;
 }
 
+// Lê uma tabela inteira, em páginas, sem o limite de linhas por pedido.
+async function lerTabelaInteira(tabela: string): Promise<Record<string, unknown>[]> {
+  const linhas: Record<string, unknown>[] = [];
+  for (let de = 0; ; de += TAMANHO_PAGINA_PERIODOS) {
+    const { data, error } = await db
+      .from(tabela)
+      .select("*")
+      .order("id", { ascending: true })
+      .range(de, de + TAMANHO_PAGINA_PERIODOS - 1);
+    if (error) throw error;
+    const lote = (data ?? []) as Record<string, unknown>[];
+    linhas.push(...lote);
+    if (lote.length < TAMANHO_PAGINA_PERIODOS) return linhas;
+  }
+}
+
+// Backup completo do banco de horas (todos os meses, com os dias e o que o RH digitou), em JSON, para restaurar se precisar.
+export async function baixarBackupBancoDeHoras(): Promise<number> {
+  const espelhos = await lerTabelaInteira("banco_horas_espelhos");
+  const dias = await lerTabelaInteira("banco_horas_dias");
+  const hoje = new Date();
+  const conteudo = JSON.stringify({ gerado_em: hoje.toISOString(), espelhos, dias }, null, 2);
+  const arquivo = new Blob([conteudo], { type: "application/json" });
+  const endereco = URL.createObjectURL(arquivo);
+  const link = document.createElement("a");
+  link.href = endereco;
+  link.download = `backup-banco-de-horas-${hoje.toLocaleDateString("sv-SE")}.json`;
+  link.click();
+  URL.revokeObjectURL(endereco);
+  return espelhos.length;
+}
+
+// Zera o mês ("2026-10"): horas, saldos e observações voltam a zero e os dias somem, mas os colaboradores continuam no mês.
+// Só a TI Maracas, a Yasmin e a Cléo; o banco confere de novo.
+export async function zerarMesBancoDeHoras(mes: string): Promise<number> {
+  const { data, error } = await db.rpc("zerar_mes_banco_de_horas", { p_mes: `${mes}-01` });
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
 // "2026-10" para "outubro de 2026".
 export function rotuloMes(mes: string): string {
   const [ano, numero] = mes.split("-").map(Number);

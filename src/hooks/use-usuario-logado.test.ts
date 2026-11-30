@@ -6,6 +6,7 @@ import {
   podeDesligarColaboradores,
   podeGerenciarColaboradores,
   podeVerProgramacaoFerias,
+  podeZerarBancoDeHoras,
   podeVerTodosOsSetores,
   type UsuarioLogado,
 } from "./use-usuario-logado";
@@ -43,7 +44,11 @@ describe("desligar e desativar colaboradores", () => {
   });
 
   it("cargo com a palavra Administrador não dá acesso", () => {
-    const cargoAdmin = { ...pessoa("Fulano", "colaborador"), cargo: "Administrador", cargoVisivel: "Administrador" };
+    const cargoAdmin = {
+      ...pessoa("Fulano", "colaborador"),
+      cargo: "Administrador",
+      cargoVisivel: "Administrador",
+    };
     expect(podeDesligarColaboradores(cargoAdmin)).toBe(false);
     expect(podeDesligarColaboradores(null)).toBe(false);
   });
@@ -60,6 +65,30 @@ describe("gerenciar colaboradores (desligar / desativar)", () => {
       expect(podeGerenciarColaboradores(com(nivel))).toBe(false);
     }
     expect(podeGerenciarColaboradores(null)).toBe(false);
+  });
+});
+
+describe("backup e zerar mês do banco de horas", () => {
+  it("a TI Maracas, a Yasmin e a Cléo podem, pelo e-mail da conta", () => {
+    expect(
+      podeZerarBancoDeHoras({ ...com("desenvolvedor", true), email: "timaracas@orcoma.com.br" }),
+    ).toBe(true);
+    expect(
+      podeZerarBancoDeHoras({ ...com("administrador"), email: "yasmin.pires@orcoma.com.br" }),
+    ).toBe(true);
+    expect(podeZerarBancoDeHoras({ ...com("administrador"), email: "Cleo@orcoma.com.br" })).toBe(
+      true,
+    );
+  });
+
+  it("outros administradores e o Desenvolvedor não podem, mesmo com nível de acesso alto", () => {
+    expect(podeZerarBancoDeHoras({ ...com("administrador"), email: "celso@orcoma.com.br" })).toBe(
+      false,
+    );
+    expect(
+      podeZerarBancoDeHoras({ ...com("desenvolvedor"), email: "outro.dev@orcoma.com.br" }),
+    ).toBe(false);
+    expect(podeZerarBancoDeHoras(null)).toBe(false);
   });
 });
 

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FileSpreadsheet, Trash2, Upload } from "lucide-react";
+import { DatabaseBackup, Eraser, FileSpreadsheet, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { EspelhoDiaADiaDialog } from "@/components/banco-de-horas/espelho-dia-a-dia-dialog";
@@ -11,12 +11,14 @@ import { PainelSidebar } from "@/components/painel/painel-sidebar";
 import {
   abrirNovosPeriodos,
   atualizarEspelho,
+  baixarBackupBancoDeHoras,
   bancoDeHoras,
   carregarEspelhos,
   encadearSaldos,
   excluirEspelho,
   rotuloMes,
   salvarEspelhos,
+  zerarMesBancoDeHoras,
   type CampoEditavel,
   type EspelhoSalvo,
 } from "@/lib/banco-horas";
@@ -34,7 +36,11 @@ import { carregarDiasDoColaborador } from "@/lib/historico-pontos";
 import { carregarMinhasBatidas } from "@/lib/ponto-batidas";
 import { aplicarBatidasNoBanco, diasDeBatidasCompletas } from "@/lib/saldo-do-dia";
 import { exportarBancoDeHoras, tituloDoMes } from "@/lib/exportar-banco-horas";
-import { podeGerenciarBancoDeHoras, useUsuarioLogado } from "@/hooks/use-usuario-logado";
+import {
+  podeGerenciarBancoDeHoras,
+  podeZerarBancoDeHoras,
+  useUsuarioLogado,
+} from "@/hooks/use-usuario-logado";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/banco-de-horas")({
@@ -200,6 +206,9 @@ function BancoDeHorasPage() {
   const [progresso, setProgresso] = useState<{ lidos: number; total: number } | null>(null);
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(null);
   const [colaboradorEscolhido, setColaboradorEscolhido] = useState(TODOS);
+  const [fazendoBackup, setFazendoBackup] = useState(false);
+  const [zerando, setZerando] = useState(false);
+  const podeBackupEZerar = podeZerarBancoDeHoras(usuario);
 
   const consulta = useQuery({ queryKey: CHAVE_CONSULTA, queryFn: carregarEspelhos });
 
@@ -421,6 +430,38 @@ function BancoDeHorasPage() {
     }
   }
 
+  // Backup e "Zerar mês": só a Yasmin e a Cléo veem estes botões (o banco confere a mesma regra).
+  async function fazerBackup() {
+    setFazendoBackup(true);
+    try {
+      const total = await baixarBackupBancoDeHoras();
+      toast.success(`Backup baixado: ${total} espelhos.`);
+    } catch {
+      toast.error("Não consegui gerar o backup. Tente de novo.");
+    } finally {
+      setFazendoBackup(false);
+    }
+  }
+
+  async function zerarMes() {
+    if (mes === TODOS) return;
+    const colaboradoresDoMes = new Set(espelhosDoMes.map((e) => e.funcionario)).size;
+    const confirmado = window.confirm(
+      `Zerar ${tituloDoMes(rotuloMes(mes))}? As horas, os saldos e as observações de ${espelhosDoMes.length} espelhos de ${colaboradoresDoMes} colaboradores voltam a zero, e os dias do PDF são apagados. O mês continua na lista. O saldo do mês seguinte passa a começar em zero. Não tem como desfazer. Antes, faça o backup do banco de horas.`,
+    );
+    if (!confirmado) return;
+    setZerando(true);
+    try {
+      const apagados = await zerarMesBancoDeHoras(mes);
+      await clienteConsultas.invalidateQueries({ queryKey: CHAVE_CONSULTA });
+      toast.success(`${rotuloMes(mes)} zerado: ${apagados} espelhos zerados.`);
+    } catch {
+      toast.error("Não consegui zerar o mês. Confira se o SQL de backup e zerar já foi aplicado.");
+    } finally {
+      setZerando(false);
+    }
+  }
+
   const espelhoUnico = espelhosFiltrados.length === 1 ? espelhosFiltrados[0] : undefined;
 
   return (
@@ -438,7 +479,11 @@ function BancoDeHorasPage() {
 
         {gerencia && (
           <section className="mt-8 grid gap-4 rounded-2xl border border-panel-active bg-panel p-6">
-            <ZonaDeArquivos arquivos={arquivos} aoEscolher={setArquivos} desabilitado={importando} />
+            <ZonaDeArquivos
+              arquivos={arquivos}
+              aoEscolher={setArquivos}
+              desabilitado={importando}
+            />
             <div>
               <button
                 type="button"
@@ -514,15 +559,40 @@ function BancoDeHorasPage() {
               Excluir espelho
             </button>
           )}
-          <button
-            type="button"
-            disabled={linhas.length === 0 || exportando}
-            onClick={exportar}
-            className="mb-0.5 ml-auto inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-slate-900 shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <FileSpreadsheet className="size-4" aria-hidden />
-            {exportando ? "Gerando planilha…" : "Exportar para Excel"}
-          </button>
+          <div className="mb-0.5 ml-auto flex flex-wrap items-center gap-3">
+            {podeBackupEZerar && (
+              <button
+                type="button"
+                disabled={fazendoBackup}
+                onClick={fazerBackup}
+                className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-slate-900 shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <DatabaseBackup className="size-4" aria-hidden />
+                {fazendoBackup ? "Gerando backup…" : "Backup do banco"}
+              </button>
+            )}
+            {podeBackupEZerar && (
+              <button
+                type="button"
+                disabled={mes === TODOS || zerando || espelhosDoMes.length === 0}
+                onClick={zerarMes}
+                title={mes === TODOS ? "Escolha um mês para zerar." : undefined}
+                className="inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Eraser className="size-4" aria-hidden />
+                {zerando ? "Zerando…" : "Zerar mês"}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={linhas.length === 0 || exportando}
+              onClick={exportar}
+              className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-slate-900 shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <FileSpreadsheet className="size-4" aria-hidden />
+              {exportando ? "Gerando planilha…" : "Exportar para Excel"}
+            </button>
+          </div>
         </div>
 
         <section className="mt-4 grid gap-4 sm:grid-cols-3">

@@ -120,6 +120,19 @@ export function podeGerenciarBancoDeHoras(usuario: UsuarioLogado | null | undefi
   return usuario.nivelAcesso === "administrador" || usuario.nivelAcesso === "desenvolvedor";
 }
 
+// Backup do banco de horas e "Zerar mês": só a Yasmin e a Cléo (RH). Vale o e-mail da conta, o mesmo que a função
+// zerar_mes_banco_de_horas confere no banco. Se a lista mudar, mude nas duas.
+const EMAILS_PODE_ZERAR_BANCO = [
+  "timaracas@orcoma.com.br",
+  "yasmin.pires@orcoma.com.br",
+  "cleo@orcoma.com.br",
+];
+
+export function podeZerarBancoDeHoras(usuario: UsuarioLogado | null | undefined) {
+  if (!usuario) return false;
+  return EMAILS_PODE_ZERAR_BANCO.includes(usuario.email.trim().toLowerCase());
+}
+
 // Carregar mídias (banners) na Academy: só o Desenvolvedor do Sistema (conta TI Maracas).
 // O servidor confere a mesma regra em src/lib/academy-banners.functions.ts.
 export function podeGerenciarBanners(usuario: UsuarioLogado | null | undefined) {
