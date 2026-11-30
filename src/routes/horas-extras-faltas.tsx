@@ -9,11 +9,16 @@ import { FormularioHoraExtra } from "@/components/painel/formulario-hora-extra";
 import { FundoAvisoSvg } from "@/components/painel/fundo-aviso-svg";
 import { FormularioRetrabalho } from "@/components/painel/formulario-retrabalho";
 import { MinhasSolicitacoes } from "@/components/painel/minhas-solicitacoes";
-import { excluirAviso, listarAvisosParaAprovar, listarMeusAvisos } from "@/lib/avisos";
+import { desconsiderarAviso, excluirAviso, listarAvisosParaAprovar, listarMeusAvisos } from "@/lib/avisos";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AguardandoAprovacao } from "@/components/painel/aguardando-aprovacao";
-import { podeAprovarAvisos, useUsuarioLogado } from "@/hooks/use-usuario-logado";
+import {
+  podeAprovarAvisos,
+  podeDesconsiderarSolicitacoesAvisos,
+  podeExcluirSolicitacoesAvisos,
+  useUsuarioLogado,
+} from "@/hooks/use-usuario-logado";
 import { cn } from "@/lib/utils";
 
 const TITULO = "Horas Extras e Horas Faltas";
@@ -88,13 +93,15 @@ function HorasExtrasFaltasPage() {
   const { data: usuario } = useUsuarioLogado();
   const queryClient = useQueryClient();
   const podeAprovar = podeAprovarAvisos(usuario);
+  const podeExcluir = podeExcluirSolicitacoesAvisos(usuario);
+  const podeDesconsiderar = podeDesconsiderarSolicitacoesAvisos(usuario);
   // Avisos enviados pela pessoa, e avisos pendentes que chegam a ela para aprovar.
   const meusAvisos = useQuery({
     queryKey: ["avisos-minhas", usuario?.email ?? ""],
     queryFn: () => listarMeusAvisos(usuario?.email ?? ""),
     enabled: Boolean(usuario?.email),
   });
-  // Exclui uma solicitação própria (só aparece para o Desenvolvedor do Sistema) e atualiza a lista.
+  // Exclui uma solicitação própria (Administradores e Desenvolvedor do Sistema) e atualiza a lista.
   async function excluirMinhaSolicitacao(id: string) {
     try {
       await excluirAviso(id);
@@ -102,6 +109,16 @@ function HorasExtrasFaltasPage() {
       toast.success("Solicitação excluída.");
     } catch (erro) {
       toast.error(erro instanceof Error ? erro.message : "Não foi possível excluir a solicitação.");
+    }
+  }
+  // Desconsidera uma solicitação própria (Gestores): ela sai da lista do líder, sem ser apagada.
+  async function desconsiderarMinhaSolicitacao(id: string) {
+    try {
+      await desconsiderarAviso(id, usuario?.email ?? "");
+      await queryClient.invalidateQueries({ queryKey: ["avisos-minhas"] });
+      toast.success("Solicitação desconsiderada.");
+    } catch (erro) {
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível desconsiderar a solicitação.");
     }
   }
   const avisosParaAprovar = useQuery({
@@ -179,7 +196,8 @@ function HorasExtrasFaltasPage() {
             {aba === "minhas" && (
               <MinhasSolicitacoes
                 solicitacoes={meusAvisos.data ?? []}
-                aoExcluir={usuario?.nivelAcesso === "desenvolvedor" ? excluirMinhaSolicitacao : undefined}
+                aoExcluir={podeExcluir ? excluirMinhaSolicitacao : undefined}
+                aoDesconsiderar={podeDesconsiderar ? desconsiderarMinhaSolicitacao : undefined}
               />
             )}
 

@@ -15,8 +15,10 @@ import {
   ClipboardCheck,
   ConciergeBell,
   Crown,
+  GraduationCap,
   IdCard,
   Laptop,
+  ListChecks,
   Megaphone,
   Pencil,
   Plus,
@@ -125,15 +127,26 @@ const ESTACOES_DETALHES: Array<{ titulo: string; icone: LucideIcon; campos: Arra
     ],
   },
   {
-    titulo: "Perfil da vaga",
-    icone: UserRound,
+    titulo: "Responsabilidades",
+    icone: ListChecks,
+    campos: [["atividades", "Responsabilidades da função"]],
+  },
+  {
+    titulo: "Requisitos",
+    icone: GraduationCap,
     campos: [
       ["escolaridade", "Escolaridade mínima"],
       ["experiencia", "Experiência necessária"],
-      ["atividades", "Principais atividades"],
+      ["hardSkills", "Hard skills"],
+      ["habilidades", "Soft skills"],
       ["obrigatorios", "Requisitos obrigatórios"],
       ["desejaveis", "Requisitos desejáveis"],
-      ["habilidades", "Habilidades comportamentais"],
+    ],
+  },
+  {
+    titulo: "Perfil da vaga",
+    icone: UserRound,
+    campos: [
       ["disc", "Perfil DISC desejável"],
       ["exigeCnh", "Exige CNH"],
       ["viagens", "Disponibilidade para viagens"],
@@ -254,7 +267,7 @@ function DetalhesVaga({
                   {estacao.linhas.map((linha) => (
                     <div key={linha.rotulo} className="min-w-0">
                       <dt className="text-xs text-muted-foreground">{linha.rotulo}</dt>
-                      <dd className="mt-0.5 break-words text-sm text-foreground">
+                      <dd className="mt-0.5 whitespace-pre-line break-words text-sm text-foreground">
                         {linha.chave === "disc" ? <DiscColorido valores={detalhes["disc"] as Record<string, number>} /> : linha.valor}
                       </dd>
                     </div>

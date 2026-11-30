@@ -67,6 +67,8 @@ type DadosVaga = {
   desejaveis: string;
   habilidades: string[];
   habilidadeRascunho: string;
+  hardSkills: string[];
+  hardSkillRascunho: string;
   disc: PercentuaisDisc;
   exigeCnh: boolean;
   viagens: boolean;
@@ -95,7 +97,7 @@ const DADOS_INICIAIS: DadosVaga = {
   motivo: "", substituido: "", justificativa: "", contrato: "", jornada: "",
   salarioMinimo: "", salarioMaximo: "", beneficios: [], beneficioOutro: "", beneficiosOutros: [], dataInicio: "",
   escolaridade: "", experiencia: "", atividades: "", obrigatorios: "", desejaveis: "",
-  habilidades: [], habilidadeRascunho: "", disc: { Comunicador: 25, Executor: 25, Analista: 25, Planejador: 25 }, exigeCnh: false, viagens: false, exigeIdiomas: false,
+  habilidades: [], habilidadeRascunho: "", hardSkills: [], hardSkillRascunho: "", disc: { Comunicador: 25, Executor: 25, Analista: 25, Planejador: 25 }, exigeCnh: false, viagens: false, exigeIdiomas: false,
   idiomas: "", prioridade: "média", confidencial: false, recrutamento: "", centroCusto: "",
   observacoes: "", anexo: null,
 };
@@ -125,6 +127,49 @@ function Campo({ label, children, required, error, className }: {
       {children}
       {error ? <span className="text-xs font-normal text-destructive">{error}</span> : null}
     </label>
+  );
+}
+
+// Lista de itens curtos (ex.: hard skills) digitados um a um, com Enter ou o botão de adicionar.
+function CampoListaChips({ label, placeholder, itens, rascunho, onRascunho, onAdicionar, onRemover }: {
+  label: string;
+  placeholder: string;
+  itens: string[];
+  rascunho: string;
+  onRascunho: (valor: string) => void;
+  onAdicionar: () => void;
+  onRemover: (item: string) => void;
+}) {
+  return (
+    <fieldset className="grid content-start gap-2">
+      <legend className="mb-1 text-sm font-medium">{label}</legend>
+      <div className="flex gap-2">
+        <Input
+          value={rascunho}
+          onChange={(event) => onRascunho(event.target.value)}
+          placeholder={placeholder}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              onAdicionar();
+            }
+          }}
+        />
+        <Button type="button" variant="outline" size="icon" aria-label={`Adicionar ${label.toLowerCase()}`} onClick={onAdicionar}>
+          <Plus className="size-4" />
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {itens.map((item) => (
+          <span key={item} className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-600">
+            {item}
+            <button type="button" aria-label={`Remover ${item}`} onClick={() => onRemover(item)}>
+              <X className="size-3" />
+            </button>
+          </span>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -168,6 +213,7 @@ function dadosDaVaga(vaga: VagaEditavel): DadosVaga {
     quantidade: String(salvos.quantidade ?? 1),
     anexo: null,
     habilidadeRascunho: "",
+    hardSkillRascunho: "",
     beneficioOutro: "",
   };
 }
@@ -301,6 +347,7 @@ export function AbrirVagaDialog({
         ...dados,
         anexo: dados.anexo?.name ?? null,
         habilidadeRascunho: undefined,
+        hardSkillRascunho: undefined,
         beneficioOutro: undefined,
       };
       if (vagaParaEditar) {
@@ -357,6 +404,13 @@ export function AbrirVagaDialog({
     if (!habilidade || dados.habilidades.includes(habilidade)) return;
     atualizar("habilidades", [...dados.habilidades, habilidade]);
     setDados((atuais) => ({ ...atuais, habilidadeRascunho: "" }));
+  }
+
+  function adicionarHardSkill() {
+    const habilidade = dados.hardSkillRascunho.trim();
+    if (!habilidade || dados.hardSkills.includes(habilidade)) return;
+    atualizar("hardSkills", [...dados.hardSkills, habilidade]);
+    setDados((atuais) => ({ ...atuais, hardSkillRascunho: "" }));
   }
 
   function aceitarArquivo(arquivo?: File) {
@@ -524,36 +578,54 @@ export function AbrirVagaDialog({
             ) : null}
 
             {etapa === 2 ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Campo label="Escolaridade mínima">
-                  <select className={CLASSES_CONTROLE} value={dados.escolaridade} onChange={(event) => atualizar("escolaridade", event.target.value)}>
-                    <option value="">Selecione</option>{["Ensino fundamental", "Ensino médio", "Técnico", "Superior cursando", "Superior completo", "Pós-graduação"].map((item) => <option key={item}>{item}</option>)}
-                  </select>
-                </Campo>
-                <Campo label="Experiência necessária">
-                  <select className={CLASSES_CONTROLE} value={dados.experiencia} onChange={(event) => atualizar("experiencia", event.target.value)}>
-                    <option value="">Selecione</option>{["Sem experiência", "1–2 anos", "3–5 anos", "5+ anos"].map((item) => <option key={item}>{item}</option>)}
-                  </select>
-                </Campo>
-                <Campo label="Principais atividades e responsabilidades" className="sm:col-span-2">
-                  <Textarea rows={3} value={dados.atividades} onChange={(event) => atualizar("atividades", event.target.value)} />
-                </Campo>
-                <Campo label="Requisitos obrigatórios" className="sm:col-span-2">
-                  <Textarea rows={3} value={dados.obrigatorios} onChange={(event) => atualizar("obrigatorios", event.target.value)} />
-                </Campo>
-                <Campo label="Requisitos desejáveis" className="sm:col-span-2">
-                  <Textarea rows={3} value={dados.desejaveis} onChange={(event) => atualizar("desejaveis", event.target.value)} />
-                </Campo>
-                <fieldset className="grid gap-2 sm:col-span-2">
-                  <legend className="mb-1 text-sm font-medium">Habilidades comportamentais</legend>
-                  <div className="flex gap-2">
-                    <Input value={dados.habilidadeRascunho} onChange={(event) => setDados((atuais) => ({ ...atuais, habilidadeRascunho: event.target.value }))} placeholder="Ex.: Comunicação" onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); adicionarHabilidade(); } }} />
-                    <Button type="button" variant="outline" size="icon" aria-label="Adicionar habilidade" onClick={adicionarHabilidade}><Plus className="size-4" /></Button>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {dados.habilidades.map((habilidade) => <span key={habilidade} className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-600">{habilidade}<button type="button" aria-label={`Remover ${habilidade}`} onClick={() => atualizar("habilidades", dados.habilidades.filter((item) => item !== habilidade))}><X className="size-3" /></button></span>)}
-                  </div>
-                </fieldset>
+              <div className="grid gap-6">
+                <section className="grid gap-4">
+                  <h3 className="font-display text-lg font-semibold">Responsabilidades</h3>
+                  <Campo label="Responsabilidades da função">
+                    <Textarea rows={5} value={dados.atividades} onChange={(event) => atualizar("atividades", event.target.value)} placeholder="Descreva as principais responsabilidades. Uma por linha, se preferir." />
+                  </Campo>
+                </section>
+
+                <section className="grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
+                  <h3 className="font-display text-lg font-semibold sm:col-span-2">Requisitos</h3>
+                  <Campo label="Escolaridade mínima">
+                    <select className={CLASSES_CONTROLE} value={dados.escolaridade} onChange={(event) => atualizar("escolaridade", event.target.value)}>
+                      <option value="">Selecione</option>{["Ensino fundamental", "Ensino médio", "Técnico", "Superior cursando", "Superior completo", "Pós-graduação"].map((item) => <option key={item}>{item}</option>)}
+                    </select>
+                  </Campo>
+                  <Campo label="Experiência necessária">
+                    <select className={CLASSES_CONTROLE} value={dados.experiencia} onChange={(event) => atualizar("experiencia", event.target.value)}>
+                      <option value="">Selecione</option>{["Sem experiência", "1–2 anos", "3–5 anos", "5+ anos"].map((item) => <option key={item}>{item}</option>)}
+                    </select>
+                  </Campo>
+                  <CampoListaChips
+                    label="Hard skills"
+                    placeholder="Ex.: Excel avançado"
+                    itens={dados.hardSkills}
+                    rascunho={dados.hardSkillRascunho}
+                    onRascunho={(valor) => setDados((atuais) => ({ ...atuais, hardSkillRascunho: valor }))}
+                    onAdicionar={adicionarHardSkill}
+                    onRemover={(item) => atualizar("hardSkills", dados.hardSkills.filter((atual) => atual !== item))}
+                  />
+                  <CampoListaChips
+                    label="Soft skills"
+                    placeholder="Ex.: Comunicação"
+                    itens={dados.habilidades}
+                    rascunho={dados.habilidadeRascunho}
+                    onRascunho={(valor) => setDados((atuais) => ({ ...atuais, habilidadeRascunho: valor }))}
+                    onAdicionar={adicionarHabilidade}
+                    onRemover={(item) => atualizar("habilidades", dados.habilidades.filter((atual) => atual !== item))}
+                  />
+                  <Campo label="Requisitos obrigatórios" className="sm:col-span-2">
+                    <Textarea rows={3} value={dados.obrigatorios} onChange={(event) => atualizar("obrigatorios", event.target.value)} />
+                  </Campo>
+                  <Campo label="Requisitos desejáveis" className="sm:col-span-2">
+                    <Textarea rows={3} value={dados.desejaveis} onChange={(event) => atualizar("desejaveis", event.target.value)} />
+                  </Campo>
+                </section>
+
+                <section className="grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
+                  <h3 className="font-display text-lg font-semibold sm:col-span-2">Perfil da vaga</h3>
                 <fieldset className="grid gap-4 sm:col-span-2">
                   <legend className="mb-1 text-sm font-medium">Perfil DISC desejável</legend>
                   <p className="-mt-2 text-xs text-muted-foreground">Ajuste os percentuais: ao mudar um, os outros se reajustam para a soma dar 100%.</p>
@@ -580,6 +652,7 @@ export function AbrirVagaDialog({
                     <Input value={dados.idiomas} onChange={(event) => atualizar("idiomas", event.target.value)} placeholder="Ex.: Inglês avançado" />
                   </Campo>
                 ) : null}
+                </section>
               </div>
             ) : null}
 
@@ -637,9 +710,11 @@ export function AbrirVagaDialog({
                     <LinhaResumo label="Início desejado" value={dados.dataInicio} />
                   </CaixaResumo>
                   <CaixaResumo titulo="Perfil da vaga" etapa={2} onEditar={setEtapa}>
+                    <LinhaResumo label="Responsabilidades" value={dados.atividades} />
                     <LinhaResumo label="Escolaridade" value={dados.escolaridade} /><LinhaResumo label="Experiência" value={dados.experiencia} />
-                    <LinhaResumo label="Atividades" value={dados.atividades} /><LinhaResumo label="Requisitos obrigatórios" value={dados.obrigatorios} />
-                    <LinhaResumo label="Requisitos desejáveis" value={dados.desejaveis} /><LinhaResumo label="Habilidades" value={resumoValor(dados.habilidades)} /><LinhaResumo label="Perfil DISC desejável" value={ordenarPerfisDisc(dados.disc).map((item) => `${item.perfil} ${item.valor}%`).join(" · ")} />
+                    <LinhaResumo label="Hard skills" value={resumoValor(dados.hardSkills)} /><LinhaResumo label="Soft skills" value={resumoValor(dados.habilidades)} />
+                    <LinhaResumo label="Requisitos obrigatórios" value={dados.obrigatorios} />
+                    <LinhaResumo label="Requisitos desejáveis" value={dados.desejaveis} /><LinhaResumo label="Perfil DISC desejável" value={ordenarPerfisDisc(dados.disc).map((item) => `${item.perfil} ${item.valor}%`).join(" · ")} />
                     <LinhaResumo label="CNH / viagens / idiomas" value={[dados.exigeCnh && "CNH", dados.viagens && "Viagens", dados.exigeIdiomas && dados.idiomas].filter(Boolean).join(" · ")} />
                   </CaixaResumo>
                   <CaixaResumo titulo="Controle" etapa={3} onEditar={setEtapa}>

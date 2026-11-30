@@ -458,7 +458,9 @@ function CargosSalariosPage() {
 
             <div className="mt-6 grid gap-4">
               <label className={ROTULO}>
-                Nome do cargo <span className="text-destructive">*</span>
+                <span>
+                  Nome do cargo <span className="text-destructive">*</span>
+                </span>
                 <input
                   value={formulario.nome}
                   onChange={(evento) => setFormulario({ ...formulario, nome: evento.target.value })}
@@ -478,7 +480,9 @@ function CargosSalariosPage() {
                   />
                 </label>
                 <label className={ROTULO}>
-                  Setor <span className="text-destructive">*</span>
+                  <span>
+                    Setor <span className="text-destructive">*</span>
+                  </span>
                   <select
                     value={formulario.setor}
                     onChange={(evento) => setFormulario({ ...formulario, setor: evento.target.value })}

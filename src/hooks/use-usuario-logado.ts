@@ -168,6 +168,23 @@ export function podeAprovarAvisos(usuario: UsuarioLogado | null | undefined) {
   );
 }
 
+// Excluir a própria solicitação de aviso: só Administradores e Desenvolvedor do Sistema. O banco confere pelo papel protegido.
+export function podeExcluirSolicitacoesAvisos(usuario: UsuarioLogado | null | undefined) {
+  if (!usuario) return false;
+  return (
+    usuario.acessoMaster ||
+    usuario.nivelAcesso === "administrador" ||
+    usuario.nivelAcesso === "desenvolvedor"
+  );
+}
+
+// Desconsiderar a própria solicitação de aviso: só Gestores (líderes), e só quem não pode excluir.
+// Não apaga o aviso, apenas tira da lista do próprio líder.
+export function podeDesconsiderarSolicitacoesAvisos(usuario: UsuarioLogado | null | undefined) {
+  if (!usuario) return false;
+  return !podeExcluirSolicitacoesAvisos(usuario) && usuario.nivelAcesso === "gestor";
+}
+
 // Desenvolvedor do Sistema e Administradores veem todos os setores; Gestores e Colaboradores, só o próprio.
 export function podeVerTodosOsSetores(usuario: UsuarioLogado | null | undefined) {
   if (!usuario) return false;

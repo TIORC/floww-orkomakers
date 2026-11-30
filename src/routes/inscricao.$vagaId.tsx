@@ -1,0 +1,278 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
+import { Camera, CheckCircle2, MapPin, Paperclip } from "lucide-react";
+
+import { buscarVagaParaInscricao, enviarInscricao } from "@/lib/inscricao.functions";
+
+export const Route = createFileRoute("/inscricao/$vagaId")({
+  head: () => ({
+    meta: [{ title: "Inscrição na vaga — Orcoma Orkomakers" }],
+  }),
+  component: InscricaoPage,
+});
+
+const LIMITE_CURRICULO_BYTES = 5 * 1024 * 1024;
+const LIMITE_FOTO_BYTES = 2 * 1024 * 1024;
+const TIPO_POR_EXTENSAO: Record<string, string> = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+const TIPOS_FOTO = ["image/jpeg", "image/png", "image/webp"];
+
+// Campos de texto dentro do formulário branco.
+const CAMPO = "h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-600";
+
+// Lê o arquivo e devolve só o conteúdo em base64 (sem o prefixo data:).
+function lerComoBase64(arquivo: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const leitor = new FileReader();
+    leitor.onload = () => resolve(String(leitor.result).split(",")[1] ?? "");
+    leitor.onerror = () => reject(new Error("Não foi possível ler o arquivo."));
+    leitor.readAsDataURL(arquivo);
+  });
+}
+
+function tipoDoCurriculo(arquivo: File) {
+  if (arquivo.type) return arquivo.type;
+  return TIPO_POR_EXTENSAO[arquivo.name.split(".").pop()?.toLowerCase() ?? ""] ?? "";
+}
+
+// Fundo da página em azul; o conteúdo fica em cartões brancos.
+function Pagina({ children }: { children: ReactNode }) {
+  return (
+    <main className="min-h-screen bg-blue-800 px-4 py-10 text-white sm:px-6">
+      <div className="mx-auto grid max-w-3xl gap-6">{children}</div>
+    </main>
+  );
+}
+
+function Cartao({ children }: { children: ReactNode }) {
+  return <section className="rounded-2xl bg-white p-6 text-slate-900 shadow-xl sm:p-8">{children}</section>;
+}
+
+function InscricaoPage() {
+  const { vagaId } = Route.useParams();
+  const vagaQuery = useQuery({
+    queryKey: ["inscricao-vaga", vagaId],
+    queryFn: () => buscarVagaParaInscricao({ data: { vagaId } }),
+    retry: false,
+  });
+
+  const hoje = new Date().toISOString().slice(0, 10);
+  const [nome, setNome] = useState("");
+  const [dataNascimento, setDataNascimento] = useState("");
+  const [foto, setFoto] = useState<File | null>(null);
+  const [fotoPreview, setFotoPreview] = useState<string | null>(null);
+  const [erroFoto, setErroFoto] = useState("");
+  const [curriculo, setCurriculo] = useState<File | null>(null);
+  const [erroCurriculo, setErroCurriculo] = useState("");
+  const [consentimento, setConsentimento] = useState(false);
+  const [enviada, setEnviada] = useState(false);
+
+  // Libera a pré-visualização da foto anterior quando ela muda.
+  useEffect(() => {
+    return () => {
+      if (fotoPreview) URL.revokeObjectURL(fotoPreview);
+    };
+  }, [fotoPreview]);
+
+  const envio = useMutation({
+    mutationFn: async () => {
+      const vaga = vagaQuery.data;
+      if (!vaga) throw new Error("Esta vaga não está disponível para inscrição.");
+      if (!foto) throw new Error("Envie a sua foto para se inscrever.");
+      const fotoBase64 = await lerComoBase64(foto);
+      const curriculoBase64 = curriculo ? await lerComoBase64(curriculo) : null;
+      return enviarInscricao({
+        data: {
+          vagaId: vaga.id,
+          nome,
+          dataNascimento,
+          consentimento: true,
+          foto: { tipo: foto.type, base64: fotoBase64 },
+          curriculo: curriculo && curriculoBase64 ? { tipo: tipoDoCurriculo(curriculo), base64: curriculoBase64 } : null,
+        },
+      });
+    },
+    onSuccess: () => setEnviada(true),
+    onError: (erro) => toast.error(erro instanceof Error ? erro.message : "Não foi possível enviar a inscrição. Tente novamente."),
+  });
+
+  function escolherFoto(arquivo: File | undefined) {
+    setErroFoto("");
+    if (!arquivo) return;
+    if (!TIPOS_FOTO.includes(arquivo.type)) {
+      setErroFoto("Envie uma imagem JPG, PNG ou WebP.");
+      return;
+    }
+    if (arquivo.size > LIMITE_FOTO_BYTES) {
+      setErroFoto("A foto deve ter no máximo 2 MB.");
+      return;
+    }
+    setFoto(arquivo);
+    setFotoPreview(URL.createObjectURL(arquivo));
+  }
+
+  function escolherCurriculo(arquivo: File | undefined) {
+    setErroCurriculo("");
+    if (!arquivo) return setCurriculo(null);
+    if (!tipoDoCurriculo(arquivo)) {
+      setErroCurriculo("Envie um arquivo PDF, DOC ou DOCX.");
+      return setCurriculo(null);
+    }
+    if (arquivo.size > LIMITE_CURRICULO_BYTES) {
+      setErroCurriculo("O currículo deve ter no máximo 5 MB.");
+      return setCurriculo(null);
+    }
+    setCurriculo(arquivo);
+  }
+
+  function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (envio.isPending) return;
+    if (!foto) {
+      setErroFoto("A foto é obrigatória.");
+      toast.error("Envie a sua foto para se inscrever.");
+      return;
+    }
+    if (!consentimento) {
+      toast.error("Aceite o tratamento dos seus dados para se inscrever.");
+      return;
+    }
+    envio.mutate();
+  }
+
+  if (vagaQuery.isPending) {
+    return <Pagina><p className="py-16 text-center text-sm text-white/80">Carregando a vaga...</p></Pagina>;
+  }
+
+  const vaga = vagaQuery.data;
+  if (vagaQuery.isError) {
+    // Falha de carregamento (rede ou servidor) não quer dizer que a vaga está fechada.
+    return (
+      <Pagina>
+        <Cartao>
+          <div className="text-center">
+            <h1 className="font-display text-2xl font-semibold">Não foi possível carregar a vaga</h1>
+            <p className="mt-2 text-sm text-slate-600">Atualize a página e tente novamente.</p>
+          </div>
+        </Cartao>
+      </Pagina>
+    );
+  }
+  if (!vaga) {
+    return (
+      <Pagina>
+        <Cartao>
+          <div className="text-center">
+            <h1 className="font-display text-2xl font-semibold">Vaga indisponível</h1>
+            <p className="mt-2 text-sm text-slate-600">Esta vaga não está recebendo inscrições no momento.</p>
+          </div>
+        </Cartao>
+      </Pagina>
+    );
+  }
+
+  const detalhesCurtos = [vaga.setor, vaga.local, vaga.modalidade, vaga.contrato, vaga.jornada].filter(Boolean);
+  const etiquetasSkills = (itens: string[]) => itens.map((item) => <span key={item} className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-800">{item}</span>);
+
+  return (
+    <Pagina>
+      <header className="grid gap-3">
+        <p className="text-sm font-medium text-amber-300">Vaga aberta</p>
+        <h1 className="font-display text-3xl font-semibold">{vaga.titulo}</h1>
+        <p className="flex flex-wrap items-center gap-2 text-sm text-white/85">
+          <MapPin className="size-4" aria-hidden />
+          {detalhesCurtos.join(" · ")}
+        </p>
+      </header>
+
+      <Cartao>
+        <div className="grid gap-6">
+          {vaga.responsabilidades ? (
+            <section className="grid gap-2">
+              <h2 className="font-display text-lg font-semibold">Responsabilidades</h2>
+              <p className="whitespace-pre-line text-sm leading-relaxed">{vaga.responsabilidades}</p>
+            </section>
+          ) : null}
+
+          <section className="grid gap-3">
+            <h2 className="font-display text-lg font-semibold">Requisitos</h2>
+            <dl className="grid gap-3 sm:grid-cols-2">
+              {vaga.escolaridade ? <div><dt className="text-xs text-slate-500">Escolaridade mínima</dt><dd className="text-sm">{vaga.escolaridade}</dd></div> : null}
+              {vaga.experiencia ? <div><dt className="text-xs text-slate-500">Experiência</dt><dd className="text-sm">{vaga.experiencia}</dd></div> : null}
+            </dl>
+            {vaga.hardSkills.length > 0 ? <div className="grid gap-2"><p className="text-xs text-slate-500">Hard skills</p><div className="flex flex-wrap gap-2">{etiquetasSkills(vaga.hardSkills)}</div></div> : null}
+            {vaga.softSkills.length > 0 ? <div className="grid gap-2"><p className="text-xs text-slate-500">Soft skills</p><div className="flex flex-wrap gap-2">{etiquetasSkills(vaga.softSkills)}</div></div> : null}
+            {vaga.requisitosObrigatorios ? <div className="grid gap-1"><p className="text-xs text-slate-500">Obrigatórios</p><p className="whitespace-pre-line text-sm">{vaga.requisitosObrigatorios}</p></div> : null}
+            {vaga.requisitosDesejaveis ? <div className="grid gap-1"><p className="text-xs text-slate-500">Desejáveis</p><p className="whitespace-pre-line text-sm">{vaga.requisitosDesejaveis}</p></div> : null}
+          </section>
+        </div>
+      </Cartao>
+
+      <Cartao>
+        {enviada ? (
+          <div className="grid justify-items-center gap-3 py-6 text-center">
+            <CheckCircle2 className="size-12 text-emerald-600" aria-hidden />
+            <h2 className="font-display text-2xl font-semibold">Inscrição enviada!</h2>
+            <p className="text-sm text-slate-600">Recebemos a sua inscrição. Obrigado pelo interesse.</p>
+          </div>
+        ) : (
+          <form onSubmit={enviar} className="grid gap-6">
+            <h2 className="font-display text-xl font-semibold">Quero me inscrever</h2>
+
+            <div className="flex items-start justify-between gap-6">
+              <div className="grid min-w-0 flex-1 gap-4">
+                <label className="grid gap-1.5 text-sm font-medium">
+                  <span>Nome Completo <span className="text-red-600">*</span></span>
+                  <input required value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={120} autoComplete="name" className={CAMPO} />
+                </label>
+                <label className="grid gap-1.5 text-sm font-medium">
+                  <span>Data de Nascimento <span className="text-red-600">*</span></span>
+                  <input required type="date" min="1900-01-01" max={hoje} value={dataNascimento} onChange={(evento) => setDataNascimento(evento.target.value)} className={CAMPO} />
+                </label>
+              </div>
+
+              <div className="grid shrink-0 justify-items-center gap-1.5">
+                <span className="text-sm font-medium">Foto <span className="text-red-600">*</span></span>
+                <label htmlFor="foto" className="grid size-20 cursor-pointer place-items-center overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-slate-100 transition hover:border-blue-600">
+                  {fotoPreview ? (
+                    <img src={fotoPreview} alt="Pré-visualização da sua foto" className="size-full object-cover" />
+                  ) : (
+                    <Camera className="size-6 text-slate-400" aria-hidden />
+                  )}
+                </label>
+                <input id="foto" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(evento) => escolherFoto(evento.target.files?.[0])} />
+                {erroFoto ? <p className="max-w-[10rem] text-center text-xs text-red-600">{erroFoto}</p> : null}
+              </div>
+            </div>
+
+            <div className="grid gap-2">
+              <span className="text-sm font-medium">Anexar Currículo <span className="text-xs font-normal text-slate-500">(opcional)</span></span>
+              <label htmlFor="curriculo" className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-slate-300 px-4 py-3 text-sm transition hover:border-blue-600">
+                <Paperclip className="size-4 shrink-0 text-slate-500" aria-hidden />
+                <span className="min-w-0 truncate">{curriculo ? curriculo.name : "PDF, DOC ou DOCX, até 5 MB"}</span>
+              </label>
+              <input id="curriculo" type="file" accept=".pdf,.doc,.docx" className="sr-only" onChange={(evento) => escolherCurriculo(evento.target.files?.[0])} />
+              {erroCurriculo ? <p className="text-xs text-red-600">{erroCurriculo}</p> : null}
+            </div>
+
+            <label className="flex items-start gap-3 text-sm leading-relaxed">
+              <input type="checkbox" className="mt-1 size-4 shrink-0 accent-blue-700" checked={consentimento} onChange={(evento) => setConsentimento(evento.target.checked)} />
+              <span>Autorizo o tratamento dos meus dados pessoais para este processo seletivo, conforme a Lei Geral de Proteção de Dados (LGPD). <span className="text-red-600">*</span></span>
+            </label>
+
+            <div className="flex justify-end">
+              <button type="submit" disabled={envio.isPending} className="rounded-full bg-blue-700 px-6 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60">
+                {envio.isPending ? "Enviando..." : "Enviar inscrição"}
+              </button>
+            </div>
+          </form>
+        )}
+      </Cartao>
+    </Pagina>
+  );
+}

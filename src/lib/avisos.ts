@@ -79,14 +79,16 @@ function mapearAviso(linha: Record<string, unknown>): SolicitacaoAviso {
 }
 
 // Avisos enviados pela própria pessoa, do mais recente para o mais antigo.
+// Tira os que o próprio líder desconsiderou (o aviso continua existindo para o fluxo de aprovação).
 export async function listarMeusAvisos(email: string): Promise<SolicitacaoAviso[]> {
-  const { data, error } = await db
-    .from("avisos")
-    .select("*")
-    .eq("solicitante_email", email)
-    .order("criado_em", { ascending: false });
-  if (error) throw error;
-  return (data ?? []).map(mapearAviso);
+  const [avisos, desconsiderados] = await Promise.all([
+    db.from("avisos").select("*").eq("solicitante_email", email).order("criado_em", { ascending: false }),
+    db.from("avisos_desconsiderados").select("aviso_id").eq("colaborador_email", email.toLowerCase()),
+  ]);
+  if (avisos.error) throw avisos.error;
+  if (desconsiderados.error) throw desconsiderados.error;
+  const ocultos = new Set((desconsiderados.data ?? []).map((linha: { aviso_id: string }) => linha.aviso_id));
+  return (avisos.data ?? []).filter((linha: { id: string }) => !ocultos.has(linha.id)).map(mapearAviso);
 }
 
 // Avisos pendentes que chegam a quem está logado (o RLS limita a sua equipe, ou o RH quando não há gestor).
@@ -100,10 +102,19 @@ export async function listarAvisosParaAprovar(): Promise<SolicitacaoAviso[]> {
   return (data ?? []).map(mapearAviso);
 }
 
-// Exclui uma solicitação própria. Só administradores conseguem (o RLS garante isso no banco).
+// Exclui uma solicitação própria. Só administradores e o Desenvolvedor do Sistema (o RLS garante isso no banco).
 export async function excluirAviso(id: string) {
   const { error } = await db.from("avisos").delete().eq("id", id);
   if (error) throw error;
+}
+
+// Desconsidera uma solicitação própria: some da lista do líder, sem apagar o aviso. Só gestores (o RLS garante).
+export async function desconsiderarAviso(id: string, email: string) {
+  const { error } = await db
+    .from("avisos_desconsiderados")
+    .insert({ aviso_id: id, colaborador_email: email.toLowerCase() });
+  // 23505 = já desconsiderado antes; o resultado final é o mesmo.
+  if (error && error.code !== "23505") throw error;
 }
 
 // Aprova ou recusa um aviso pendente. Recusar exige o motivo.

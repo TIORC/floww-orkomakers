@@ -42,6 +42,7 @@ import { Route as SetoresRouteImport } from './routes/setores'
 import { Route as SuperPesquisaRouteImport } from './routes/super-pesquisa'
 import { Route as VagasRouteImport } from './routes/vagas'
 import { Route as GamificacaoHistoricoRouteImport } from './routes/gamificacao.historico'
+import { Route as InscricaoVagaIdRouteImport } from './routes/inscricao.$vagaId'
 import { Route as PlanosDesenvolvimentoGestaoRouteImport } from './routes/planos-desenvolvimento.gestao'
 import { Route as ShopHistoricoRouteImport } from './routes/shop.historico'
 
@@ -211,6 +212,11 @@ const GamificacaoHistoricoRoute = GamificacaoHistoricoRouteImport.update({
   path: '/historico',
   getParentRoute: () => GamificacaoRoute,
 } as any)
+const InscricaoVagaIdRoute = InscricaoVagaIdRouteImport.update({
+  id: '/inscricao/$vagaId',
+  path: '/inscricao/$vagaId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PlanosDesenvolvimentoGestaoRoute =
   PlanosDesenvolvimentoGestaoRouteImport.update({
     id: '/gestao',
@@ -257,6 +263,7 @@ export interface FileRoutesByFullPath {
   '/super-pesquisa': typeof SuperPesquisaRoute
   '/vagas': typeof VagasRoute
   '/gamificacao/historico': typeof GamificacaoHistoricoRoute
+  '/inscricao/$vagaId': typeof InscricaoVagaIdRoute
   '/planos-desenvolvimento/gestao': typeof PlanosDesenvolvimentoGestaoRoute
   '/shop/historico': typeof ShopHistoricoRoute
 }
@@ -294,6 +301,7 @@ export interface FileRoutesByTo {
   '/super-pesquisa': typeof SuperPesquisaRoute
   '/vagas': typeof VagasRoute
   '/gamificacao/historico': typeof GamificacaoHistoricoRoute
+  '/inscricao/$vagaId': typeof InscricaoVagaIdRoute
   '/planos-desenvolvimento/gestao': typeof PlanosDesenvolvimentoGestaoRoute
   '/shop/historico': typeof ShopHistoricoRoute
 }
@@ -332,6 +340,7 @@ export interface FileRoutesById {
   '/super-pesquisa': typeof SuperPesquisaRoute
   '/vagas': typeof VagasRoute
   '/gamificacao/historico': typeof GamificacaoHistoricoRoute
+  '/inscricao/$vagaId': typeof InscricaoVagaIdRoute
   '/planos-desenvolvimento/gestao': typeof PlanosDesenvolvimentoGestaoRoute
   '/shop/historico': typeof ShopHistoricoRoute
 }
@@ -371,6 +380,7 @@ export interface FileRouteTypes {
     | '/super-pesquisa'
     | '/vagas'
     | '/gamificacao/historico'
+    | '/inscricao/$vagaId'
     | '/planos-desenvolvimento/gestao'
     | '/shop/historico'
   fileRoutesByTo: FileRoutesByTo
@@ -408,6 +418,7 @@ export interface FileRouteTypes {
     | '/super-pesquisa'
     | '/vagas'
     | '/gamificacao/historico'
+    | '/inscricao/$vagaId'
     | '/planos-desenvolvimento/gestao'
     | '/shop/historico'
   id:
@@ -445,6 +456,7 @@ export interface FileRouteTypes {
     | '/super-pesquisa'
     | '/vagas'
     | '/gamificacao/historico'
+    | '/inscricao/$vagaId'
     | '/planos-desenvolvimento/gestao'
     | '/shop/historico'
   fileRoutesById: FileRoutesById
@@ -482,6 +494,7 @@ export interface RootRouteChildren {
   SetoresRoute: typeof SetoresRoute
   SuperPesquisaRoute: typeof SuperPesquisaRoute
   VagasRoute: typeof VagasRoute
+  InscricaoVagaIdRoute: typeof InscricaoVagaIdRoute
   ShopHistoricoRoute: typeof ShopHistoricoRoute
 }
 
@@ -718,6 +731,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GamificacaoHistoricoRouteImport
       parentRoute: typeof GamificacaoRoute
     }
+    '/inscricao/$vagaId': {
+      id: '/inscricao/$vagaId'
+      path: '/inscricao/$vagaId'
+      fullPath: '/inscricao/$vagaId'
+      preLoaderRoute: typeof InscricaoVagaIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/planos-desenvolvimento/gestao': {
       id: '/planos-desenvolvimento/gestao'
       path: '/gestao'
@@ -793,6 +813,7 @@ const rootRouteChildren: RootRouteChildren = {
   SetoresRoute: SetoresRoute,
   SuperPesquisaRoute: SuperPesquisaRoute,
   VagasRoute: VagasRoute,
+  InscricaoVagaIdRoute: InscricaoVagaIdRoute,
   ShopHistoricoRoute: ShopHistoricoRoute,
 }
 export const routeTree = rootRouteImport

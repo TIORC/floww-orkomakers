@@ -80,7 +80,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 // Páginas que funcionam sem sessão. A de definir senha precisa da sessão criada pelo link do e-mail.
+// A inscrição em vaga (/inscricao/<id>) é aberta a candidatos, que não têm login.
 const ROTAS_PUBLICAS = ["/login", "/definir-senha"];
+const ehRotaPublica = (caminho: string) => ROTAS_PUBLICAS.includes(caminho) || caminho.startsWith("/inscricao/");
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
@@ -107,7 +109,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   // Sem sessão, qualquer página (inclusive o painel em "/") volta para o login, menos as rotas públicas.
   // Checado só no navegador: no servidor a sessão não está disponível.
   beforeLoad: async ({ location }) => {
-    if (typeof window === "undefined" || ROTAS_PUBLICAS.includes(location.pathname)) return;
+    if (typeof window === "undefined" || ehRotaPublica(location.pathname)) return;
     const { data } = await supabase.auth.getSession();
     if (!data.session) throw redirect({ to: "/login", replace: true });
   },
@@ -136,7 +138,7 @@ function RootComponent() {
   const location = useLocation();
   const navigate = useNavigate();
   const naLogin = location.pathname === "/login";
-  const naRotaPublica = ROTAS_PUBLICAS.includes(location.pathname);
+  const naRotaPublica = ehRotaPublica(location.pathname);
   const [verificado, setVerificado] = useState(false);
 
   // Sem sessão, o sistema sempre começa pela tela de login, exceto nas rotas públicas (ex.: definir senha pelo link do e-mail).

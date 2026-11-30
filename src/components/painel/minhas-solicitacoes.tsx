@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { EyeOff, Trash2 } from "lucide-react";
 
 import {
   Dialog,
@@ -180,26 +180,40 @@ export function DetalheSolicitacao({
 }
 
 // Lista das solicitações da própria pessoa. Clicar num card abre o detalhe.
-// Administradores (podeExcluir) veem o botão para excluir a própria solicitação.
+// Administradores e Desenvolvedor do Sistema veem o botão para excluir; Gestores veem "Desconsiderar".
 export function MinhasSolicitacoes({
   solicitacoes,
   aoExcluir,
+  aoDesconsiderar,
 }: {
   solicitacoes: SolicitacaoAviso[];
-  // Presente só para administradores: exclui a solicitação e atualiza a lista.
+  // Presente só para administradores e Desenvolvedor do Sistema: exclui a solicitação e atualiza a lista.
   aoExcluir?: ((id: string) => Promise<void>) | undefined;
+  // Presente só para gestores (líderes): tira a solicitação da própria lista, sem apagar.
+  aoDesconsiderar?: ((id: string) => Promise<void>) | undefined;
 }) {
   const [detalhe, setDetalhe] = useState<SolicitacaoAviso | null>(null);
-  const [excluindoId, setExcluindoId] = useState<string | null>(null);
+  const [acaoEmAndamentoId, setAcaoEmAndamentoId] = useState<string | null>(null);
 
   async function excluir(solicitacao: SolicitacaoAviso) {
     if (!aoExcluir) return;
     if (!window.confirm("Excluir esta solicitação? Essa ação não pode ser desfeita.")) return;
-    setExcluindoId(solicitacao.id);
+    setAcaoEmAndamentoId(solicitacao.id);
     try {
       await aoExcluir(solicitacao.id);
     } finally {
-      setExcluindoId(null);
+      setAcaoEmAndamentoId(null);
+    }
+  }
+
+  async function desconsiderar(solicitacao: SolicitacaoAviso) {
+    if (!aoDesconsiderar) return;
+    if (!window.confirm("Desconsiderar esta solicitação? Ela sai da sua lista, mas continua valendo para o gestor.")) return;
+    setAcaoEmAndamentoId(solicitacao.id);
+    try {
+      await aoDesconsiderar(solicitacao.id);
+    } finally {
+      setAcaoEmAndamentoId(null);
     }
   }
 
@@ -264,11 +278,24 @@ export function MinhasSolicitacoes({
                     type="button"
                     aria-label="Excluir solicitação"
                     title="Excluir solicitação"
-                    disabled={excluindoId === solicitacao.id}
+                    disabled={acaoEmAndamentoId === solicitacao.id}
                     onClick={() => excluir(solicitacao)}
                     className="rounded-full p-1.5 text-panel-label transition hover:text-red-400 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                   >
                     <Trash2 className="size-4" aria-hidden />
+                  </button>
+                </div>
+              )}
+              {aoDesconsiderar && (
+                <div className="mt-2 flex justify-end">
+                  <button
+                    type="button"
+                    disabled={acaoEmAndamentoId === solicitacao.id}
+                    onClick={() => desconsiderar(solicitacao)}
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-panel-label transition hover:text-white disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    <EyeOff className="size-4" aria-hidden />
+                    Desconsiderar
                   </button>
                 </div>
               )}
