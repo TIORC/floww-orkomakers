@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ModalBaterPonto } from "@/components/ponto/modal-bater-ponto";
 import { supabase } from "@/integrations/supabase/client";
+import { registrarAtividadeConta } from "@/lib/logs-do-sistema";
 import { useUsuarioLogado } from "@/hooks/use-usuario-logado";
 import { motion } from "framer-motion";
 import { ChevronDown, CircleHelp, EyeOff, Megaphone, User, type LucideIcon } from "lucide-react";
@@ -47,6 +48,7 @@ export function PerfilFlutuante() {
   const [pontoAberto, setPontoAberto] = useState(false);
 
   async function sair() {
+    await registrarAtividadeConta("Saiu do sistema");
     await queryClient.cancelQueries();
     queryClient.clear();
     await supabase.auth.signOut();
@@ -106,13 +108,20 @@ export function PerfilFlutuante() {
             )}
           </span>
           <div className="hidden min-w-0 text-left leading-tight sm:block">
-            <p className="truncate text-sm font-semibold text-white">{isPending ? "" : usuario?.nomeCompleto ?? "Sem usuário"}</p>
-            <p className="truncate text-[0.65rem] font-semibold uppercase tracking-wide text-brand">{isPending ? "" : usuario?.setor ?? ""}</p>
+            <p className="truncate text-sm font-semibold text-white">
+              {isPending ? "" : (usuario?.nomeCompleto ?? "Sem usuário")}
+            </p>
+            <p className="truncate text-[0.65rem] font-semibold uppercase tracking-wide text-brand">
+              {isPending ? "" : (usuario?.setor ?? "")}
+            </p>
           </div>
           <ChevronDown className="size-4 shrink-0 text-panel-label" aria-hidden />
         </DropdownMenuTrigger>
 
-        <DropdownMenuContent align="end" className="w-64 border-panel-active bg-panel p-1 text-white">
+        <DropdownMenuContent
+          align="end"
+          className="w-64 border-panel-active bg-panel p-1 text-white"
+        >
           {ITENS_PRINCIPAIS.map((item) => (
             <DropdownMenuItem key={item.label} className={ITEM} onSelect={() => irPara(item.to)}>
               {item.label}
@@ -120,7 +129,9 @@ export function PerfilFlutuante() {
           ))}
 
           <DropdownMenuSeparator className="bg-panel-active" />
-          <DropdownMenuLabel className="text-xs font-semibold text-panel-label">Minha Área</DropdownMenuLabel>
+          <DropdownMenuLabel className="text-xs font-semibold text-panel-label">
+            Minha Área
+          </DropdownMenuLabel>
           <DropdownMenuItem className={ITEM}>Minha carreira</DropdownMenuItem>
 
           <DropdownMenuSeparator className="bg-panel-active" />

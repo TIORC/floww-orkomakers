@@ -2,7 +2,12 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
 
 import { useRegistrarPresenca } from "@/lib/presenca";
-import { podeVerMenuRH, podeVerProgramacaoFerias, useUsuarioLogado } from "@/hooks/use-usuario-logado";
+import {
+  podeVerLogsSistema,
+  podeVerMenuRH,
+  podeVerProgramacaoFerias,
+  useUsuarioLogado,
+} from "@/hooks/use-usuario-logado";
 import {
   BadgeDollarSign,
   BarChart3,
@@ -35,6 +40,7 @@ import {
   UserSearch,
   UsersRound,
   Zap,
+  ScrollText,
   SearchCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -56,7 +62,11 @@ const SECOES_PRINCIPAIS: Secao[] = [
         icon: CalendarClock,
         to: "/planos-desenvolvimento",
         filhos: [
-          { label: "Meus Planos de Desenvolvimento", icon: CalendarClock, to: "/planos-desenvolvimento" },
+          {
+            label: "Meus Planos de Desenvolvimento",
+            icon: CalendarClock,
+            to: "/planos-desenvolvimento",
+          },
         ],
       },
       { label: "Reuniões 1:1", icon: UsersRound, to: "/reunioes-1-1" },
@@ -112,6 +122,15 @@ const SECOES_DEPARTAMENTO_PESSOAL: Secao[] = [
 // Telas do Departamento Pessoal que só aparecem para quem não é Visitante.
 const TITULOS_SO_COM_ACESSO = ["Programação de Férias", "Feriados"];
 
+// Departamento Desenvolvimento: só a conta TI Maracas vê (a regra fica em podeVerLogsSistema).
+const SECOES_DESENVOLVIMENTO: Secao[] = [
+  {
+    titulo: "Logs do Sistema",
+    icone: ScrollText,
+    itens: [{ label: "Logs do Sistema", icon: ScrollText, to: "/logs-do-sistema" }],
+  },
+];
+
 const SECOES_ACADEMY: Secao[] = [
   {
     titulo: "Academy",
@@ -131,7 +150,11 @@ const SECOES_RH: Secao[] = [
       { label: "Super Pesquisa", icon: ClipboardList, to: "/super-pesquisa" },
       { label: "Pesquisa de Engajamento", icon: UsersRound, to: "/pesquisa-engajamento" },
       { label: "Pesquisa de Desligamento", icon: UserMinus, to: "/pesquisa-desligamento" },
-      { label: "Mapeamento de Riscos Psicossociais", icon: ShieldAlert, to: "/mapeamento-riscos-psicossociais" },
+      {
+        label: "Mapeamento de Riscos Psicossociais",
+        icon: ShieldAlert,
+        to: "/mapeamento-riscos-psicossociais",
+      },
     ],
   },
   {
@@ -165,12 +188,15 @@ const SECOES_RH: Secao[] = [
 ];
 
 // Mesmo estilo para todos os links do menu, com ou sem submenu.
-const LINK_BASE = "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold transition-colors";
+const LINK_BASE =
+  "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold transition-colors";
 const ITEM_BASE = "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium";
 
 // Todos os links da seção, incluindo os de submenus, para destacar a seção certa.
 function linksDaSecao(itens: ItemMenu[]): string[] {
-  return itens.flatMap((item) => [item.to, ...linksDaSecao(item.filhos ?? [])]).filter((to): to is string => Boolean(to));
+  return itens
+    .flatMap((item) => [item.to, ...linksDaSecao(item.filhos ?? [])])
+    .filter((to): to is string => Boolean(to));
 }
 
 function ItemMenuView({ item }: { item: ItemMenu }) {
@@ -274,7 +300,11 @@ function MenuSecao({ secao }: { secao: Secao }) {
         <ChevronRight className="size-4 shrink-0" aria-hidden />
       </button>
       {posicao && (
-        <div ref={popupRef} className="fixed z-30 pl-2" style={{ top: posicao.top, left: posicao.left }}>
+        <div
+          ref={popupRef}
+          className="fixed z-30 pl-2"
+          style={{ top: posicao.top, left: posicao.left }}
+        >
           <ul className="relative grid w-64 rounded-xl border border-panel-active bg-panel p-1.5 shadow-xl before:absolute before:-left-2 before:top-0 before:h-full before:w-2 before:content-['']">
             {secao.itens.map((item) => (
               <li key={item.label}>
@@ -312,7 +342,11 @@ export function PainelSidebar() {
         <Menu className="size-5" aria-hidden />
       </button>
       {aberto && (
-        <div aria-hidden onClick={() => setAberto(false)} className="fixed inset-0 z-[45] bg-black/60 lg:hidden" />
+        <div
+          aria-hidden
+          onClick={() => setAberto(false)}
+          className="fixed inset-0 z-[45] bg-black/60 lg:hidden"
+        />
       )}
 
       <aside
@@ -320,67 +354,79 @@ export function PainelSidebar() {
           aberto ? "translate-x-0" : "invisible -translate-x-full lg:visible"
         }`}
       >
+        <nav
+          aria-label="Menu principal"
+          onClick={(evento) => {
+            if ((evento.target as HTMLElement).closest("a")) setAberto(false);
+          }}
+          className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-2 pb-6"
+        >
+          <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-panel-label">
+            Principal
+          </p>
+          <ul className="mt-3 grid gap-1.5">
+            <li>
+              <Link
+                to="/"
+                className={`${LINK_BASE} hover:bg-panel-active/50 ${inicioAtivo ? "bg-panel-active text-brand" : "text-panel-text"}`}
+              >
+                <Home className="size-4 shrink-0" aria-hidden />
+                Início
+              </Link>
+            </li>
+            {SECOES_PRINCIPAIS.map((secao) => (
+              <MenuSecao key={secao.titulo} secao={secao} />
+            ))}
+          </ul>
 
-      <nav
-        aria-label="Menu principal"
-        onClick={(evento) => {
-          if ((evento.target as HTMLElement).closest("a")) setAberto(false);
-        }}
-        className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-2 pb-6"
-      >
-        <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-panel-label">
-          Principal
-        </p>
-        <ul className="mt-3 grid gap-1.5">
-          <li>
-            <Link
-              to="/"
-              className={`${LINK_BASE} hover:bg-panel-active/50 ${inicioAtivo ? "bg-panel-active text-brand" : "text-panel-text"}`}
-            >
-              <Home className="size-4 shrink-0" aria-hidden />
-              Início
-            </Link>
-          </li>
-          {SECOES_PRINCIPAIS.map((secao) => (
-            <MenuSecao key={secao.titulo} secao={secao} />
-          ))}
-        </ul>
+          <p className="flex items-center gap-1.5 px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-panel-label">
+            <GraduationCap className="size-3.5" aria-hidden />
+            Academy
+          </p>
+          <ul className="mt-3 grid gap-1.5">
+            {SECOES_ACADEMY.map((secao) => (
+              <MenuSecao key={secao.titulo} secao={secao} />
+            ))}
+          </ul>
 
-        <p className="flex items-center gap-1.5 px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-panel-label">
-          <GraduationCap className="size-3.5" aria-hidden />
-          Academy
-        </p>
-        <ul className="mt-3 grid gap-1.5">
-          {SECOES_ACADEMY.map((secao) => (
-            <MenuSecao key={secao.titulo} secao={secao} />
-          ))}
-        </ul>
+          {mostrarRH && (
+            <>
+              <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-panel-label">
+                RH
+              </p>
+              <ul className="mt-3 grid gap-1.5">
+                {SECOES_RH.map((secao) => (
+                  <MenuSecao key={secao.titulo} secao={secao} />
+                ))}
+              </ul>
+            </>
+          )}
 
-        {mostrarRH && (
-          <>
-            <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-panel-label">
-              RH
-            </p>
-            <ul className="mt-3 grid gap-1.5">
-              {SECOES_RH.map((secao) => (
-                <MenuSecao key={secao.titulo} secao={secao} />
-              ))}
-            </ul>
-          </>
-        )}
+          <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-panel-label">
+            Departamento Pessoal
+          </p>
+          <ul className="mt-3 grid gap-1.5">
+            {SECOES_DEPARTAMENTO_PESSOAL.filter(
+              (secao) =>
+                !TITULOS_SO_COM_ACESSO.includes(secao.titulo) || podeVerProgramacaoFerias(usuario),
+            ).map((secao) => (
+              <MenuSecao key={secao.titulo} secao={secao} />
+            ))}
+          </ul>
 
-        <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-panel-label">
-          Departamento Pessoal
-        </p>
-        <ul className="mt-3 grid gap-1.5">
-          {SECOES_DEPARTAMENTO_PESSOAL.filter(
-            (secao) => !TITULOS_SO_COM_ACESSO.includes(secao.titulo) || podeVerProgramacaoFerias(usuario),
-          ).map((secao) => (
-            <MenuSecao key={secao.titulo} secao={secao} />
-          ))}
-        </ul>
-      </nav>
-
+          {podeVerLogsSistema(usuario) && (
+            <>
+              <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-panel-label">
+                Departamento Desenvolvimento
+              </p>
+              <ul className="mt-3 grid gap-1.5">
+                {SECOES_DESENVOLVIMENTO.map((secao) => (
+                  <MenuSecao key={secao.titulo} secao={secao} />
+                ))}
+              </ul>
+            </>
+          )}
+        </nav>
       </aside>
     </>
   );

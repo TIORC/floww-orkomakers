@@ -133,6 +133,13 @@ export function podeZerarBancoDeHoras(usuario: UsuarioLogado | null | undefined)
   return EMAILS_PODE_ZERAR_BANCO.includes(usuario.email.trim().toLowerCase());
 }
 
+// Logs do Sistema (Departamento Desenvolvimento): só a conta TI Maracas. O banco confere a mesma regra em
+// pode_ver_logs_sistema.
+export function podeVerLogsSistema(usuario: UsuarioLogado | null | undefined) {
+  if (!usuario) return false;
+  return usuario.email.trim().toLowerCase() === "timaracas@orcoma.com.br";
+}
+
 // Carregar mídias (banners) na Academy: só o Desenvolvedor do Sistema (conta TI Maracas).
 // O servidor confere a mesma regra em src/lib/academy-banners.functions.ts.
 export function podeGerenciarBanners(usuario: UsuarioLogado | null | undefined) {

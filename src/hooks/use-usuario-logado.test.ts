@@ -5,6 +5,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import {
   podeDesligarColaboradores,
   podeGerenciarColaboradores,
+  podeVerLogsSistema,
   podeVerProgramacaoFerias,
   podeZerarBancoDeHoras,
   podeVerTodosOsSetores,
@@ -109,5 +110,17 @@ describe("acesso à Programação de Férias", () => {
     expect(podeVerProgramacaoFerias(com("convidado"))).toBe(false);
     expect(podeVerTodosOsSetores(com("convidado"))).toBe(false);
     expect(podeVerProgramacaoFerias(null)).toBe(false);
+  });
+});
+
+describe("Logs do Sistema", () => {
+  it("só a conta TI Maracas vê, mesmo com outro nível de acesso", () => {
+    expect(
+      podeVerLogsSistema({ ...com("desenvolvedor", true), email: "timaracas@orcoma.com.br" }),
+    ).toBe(true);
+    expect(
+      podeVerLogsSistema({ ...com("administrador"), email: "yasmin.pires@orcoma.com.br" }),
+    ).toBe(false);
+    expect(podeVerLogsSistema(null)).toBe(false);
   });
 });

@@ -24,6 +24,7 @@ import { Route as FeriadosRouteImport } from './routes/feriados'
 import { Route as GamificacaoRouteImport } from './routes/gamificacao'
 import { Route as HorasExtrasFaltasRouteImport } from './routes/horas-extras-faltas'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as LogsDoSistemaRouteImport } from './routes/logs-do-sistema'
 import { Route as MapeamentoRiscosPsicossociaisRouteImport } from './routes/mapeamento-riscos-psicossociais'
 import { Route as MeuPerfilRouteImport } from './routes/meu-perfil'
 import { Route as OrganogramaRouteImport } from './routes/organograma'
@@ -117,6 +118,11 @@ const HorasExtrasFaltasRoute = HorasExtrasFaltasRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LogsDoSistemaRoute = LogsDoSistemaRouteImport.update({
+  id: '/logs-do-sistema',
+  path: '/logs-do-sistema',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MapeamentoRiscosPsicossociaisRoute =
@@ -233,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/gamificacao': typeof GamificacaoRouteWithChildren
   '/horas-extras-faltas': typeof HorasExtrasFaltasRoute
   '/login': typeof LoginRoute
+  '/logs-do-sistema': typeof LogsDoSistemaRoute
   '/mapeamento-riscos-psicossociais': typeof MapeamentoRiscosPsicossociaisRoute
   '/meu-perfil': typeof MeuPerfilRoute
   '/organograma': typeof OrganogramaRoute
@@ -269,6 +276,7 @@ export interface FileRoutesByTo {
   '/gamificacao': typeof GamificacaoRouteWithChildren
   '/horas-extras-faltas': typeof HorasExtrasFaltasRoute
   '/login': typeof LoginRoute
+  '/logs-do-sistema': typeof LogsDoSistemaRoute
   '/mapeamento-riscos-psicossociais': typeof MapeamentoRiscosPsicossociaisRoute
   '/meu-perfil': typeof MeuPerfilRoute
   '/organograma': typeof OrganogramaRoute
@@ -306,6 +314,7 @@ export interface FileRoutesById {
   '/gamificacao': typeof GamificacaoRouteWithChildren
   '/horas-extras-faltas': typeof HorasExtrasFaltasRoute
   '/login': typeof LoginRoute
+  '/logs-do-sistema': typeof LogsDoSistemaRoute
   '/mapeamento-riscos-psicossociais': typeof MapeamentoRiscosPsicossociaisRoute
   '/meu-perfil': typeof MeuPerfilRoute
   '/organograma': typeof OrganogramaRoute
@@ -344,6 +353,7 @@ export interface FileRouteTypes {
     | '/gamificacao'
     | '/horas-extras-faltas'
     | '/login'
+    | '/logs-do-sistema'
     | '/mapeamento-riscos-psicossociais'
     | '/meu-perfil'
     | '/organograma'
@@ -380,6 +390,7 @@ export interface FileRouteTypes {
     | '/gamificacao'
     | '/horas-extras-faltas'
     | '/login'
+    | '/logs-do-sistema'
     | '/mapeamento-riscos-psicossociais'
     | '/meu-perfil'
     | '/organograma'
@@ -416,6 +427,7 @@ export interface FileRouteTypes {
     | '/gamificacao'
     | '/horas-extras-faltas'
     | '/login'
+    | '/logs-do-sistema'
     | '/mapeamento-riscos-psicossociais'
     | '/meu-perfil'
     | '/organograma'
@@ -453,6 +465,7 @@ export interface RootRouteChildren {
   GamificacaoRoute: typeof GamificacaoRouteWithChildren
   HorasExtrasFaltasRoute: typeof HorasExtrasFaltasRoute
   LoginRoute: typeof LoginRoute
+  LogsDoSistemaRoute: typeof LogsDoSistemaRoute
   MapeamentoRiscosPsicossociaisRoute: typeof MapeamentoRiscosPsicossociaisRoute
   MeuPerfilRoute: typeof MeuPerfilRoute
   OrganogramaRoute: typeof OrganogramaRoute
@@ -577,6 +590,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/logs-do-sistema': {
+      id: '/logs-do-sistema'
+      path: '/logs-do-sistema'
+      fullPath: '/logs-do-sistema'
+      preLoaderRoute: typeof LogsDoSistemaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mapeamento-riscos-psicossociais': {
@@ -756,6 +776,7 @@ const rootRouteChildren: RootRouteChildren = {
   GamificacaoRoute: GamificacaoRouteWithChildren,
   HorasExtrasFaltasRoute: HorasExtrasFaltasRoute,
   LoginRoute: LoginRoute,
+  LogsDoSistemaRoute: LogsDoSistemaRoute,
   MapeamentoRiscosPsicossociaisRoute: MapeamentoRiscosPsicossociaisRoute,
   MeuPerfilRoute: MeuPerfilRoute,
   OrganogramaRoute: OrganogramaRoute,

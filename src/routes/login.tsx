@@ -6,6 +6,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { LayoutAcesso } from "@/components/login/layout-acesso";
 import { emailPermitido, MENSAGEM_DOMINIO_EMAIL } from "@/lib/dominios-email";
+import { registrarAtividadeConta } from "@/lib/logs-do-sistema";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -45,7 +46,11 @@ function LoginPage() {
       });
       setCarregando(false);
       if (error) {
-        setMensagem(error.message.includes("registered") ? "Este e-mail já tem conta." : "Não foi possível criar a conta. Use uma senha com pelo menos 6 caracteres.");
+        setMensagem(
+          error.message.includes("registered")
+            ? "Este e-mail já tem conta."
+            : "Não foi possível criar a conta. Use uma senha com pelo menos 6 caracteres.",
+        );
         return;
       }
       if (!data.session) {
@@ -63,6 +68,7 @@ function LoginPage() {
       setMensagem("E-mail ou senha inválidos.");
       return;
     }
+    await registrarAtividadeConta("Entrou no sistema");
     // Descarta o usuário em cache (buscado antes do login), para o perfil mostrar quem entrou.
     await queryClient.invalidateQueries({ queryKey: ["usuario-logado"] });
     navigate({ to: "/" });
@@ -78,19 +84,31 @@ function LoginPage() {
       redirectTo: `${window.location.origin}/definir-senha`,
     });
     setCarregando(false);
-    setMensagem(error ? "Não foi possível enviar o e-mail de redefinição." : "Enviamos um link de redefinição para o seu e-mail.");
+    setMensagem(
+      error
+        ? "Não foi possível enviar o e-mail de redefinição."
+        : "Enviamos um link de redefinição para o seu e-mail.",
+    );
   }
 
   return (
     <LayoutAcesso>
       <section className="w-full max-w-md rounded-2xl border border-panel-active bg-panel p-8 shadow-2xl sm:p-10">
         <div className="text-center">
-          <img src="/images/logo-academy.png" alt="Orcoma Orkomakers Academy" className="mx-auto h-16 w-auto object-contain" />
+          <img
+            src="/images/logo-academy.png"
+            alt="Orcoma Orkomakers Academy"
+            className="mx-auto h-16 w-auto object-contain"
+          />
         </div>
 
         <form onSubmit={entrar} className="mt-8">
-          <h1 className="font-display text-2xl font-semibold text-white">{criarConta ? "Criar sua conta" : "Entrar na sua conta"}</h1>
-          <p className="mt-2 text-sm text-white/80">Use suas credenciais corporativas para acessar o painel.</p>
+          <h1 className="font-display text-2xl font-semibold text-white">
+            {criarConta ? "Criar sua conta" : "Entrar na sua conta"}
+          </h1>
+          <p className="mt-2 text-sm text-white/80">
+            Use suas credenciais corporativas para acessar o painel.
+          </p>
 
           <label htmlFor="email" className="mt-8 block text-sm font-medium text-white">
             E-mail
@@ -127,7 +145,11 @@ function LoginPage() {
               aria-pressed={mostrarSenha}
               className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-white/70 transition hover:text-brand"
             >
-              {mostrarSenha ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+              {mostrarSenha ? (
+                <EyeOff className="size-4" aria-hidden />
+              ) : (
+                <Eye className="size-4" aria-hidden />
+              )}
             </button>
           </div>
 
@@ -142,7 +164,9 @@ function LoginPage() {
           </div>
 
           {mensagem ? (
-            <p className="mt-5 rounded-xl bg-brand/10 px-4 py-3 text-sm font-medium text-brand">{mensagem}</p>
+            <p className="mt-5 rounded-xl bg-brand/10 px-4 py-3 text-sm font-medium text-brand">
+              {mensagem}
+            </p>
           ) : null}
 
           <button
@@ -155,7 +179,10 @@ function LoginPage() {
 
           <button
             type="button"
-            onClick={() => { setCriarConta((v) => !v); setMensagem(null); }}
+            onClick={() => {
+              setCriarConta((v) => !v);
+              setMensagem(null);
+            }}
             className="mt-5 w-full text-center text-sm font-medium text-brand underline-offset-4 hover:underline"
           >
             {criarConta ? "Já tenho conta — entrar" : "Não tem conta? Criar conta"}
