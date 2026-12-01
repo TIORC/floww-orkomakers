@@ -45,6 +45,7 @@ import { Route as GamificacaoHistoricoRouteImport } from './routes/gamificacao.h
 import { Route as InscricaoVagaIdRouteImport } from './routes/inscricao.$vagaId'
 import { Route as PlanosDesenvolvimentoGestaoRouteImport } from './routes/planos-desenvolvimento.gestao'
 import { Route as ShopHistoricoRouteImport } from './routes/shop.historico'
+import { Route as InscricaoVagaIdDiscRouteImport } from './routes/inscricao_.$vagaId.disc'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -228,6 +229,11 @@ const ShopHistoricoRoute = ShopHistoricoRouteImport.update({
   path: '/shop/historico',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InscricaoVagaIdDiscRoute = InscricaoVagaIdDiscRouteImport.update({
+  id: '/inscricao_/$vagaId/disc',
+  path: '/inscricao/$vagaId/disc',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -266,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/inscricao/$vagaId': typeof InscricaoVagaIdRoute
   '/planos-desenvolvimento/gestao': typeof PlanosDesenvolvimentoGestaoRoute
   '/shop/historico': typeof ShopHistoricoRoute
+  '/inscricao/$vagaId/disc': typeof InscricaoVagaIdDiscRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -304,6 +311,7 @@ export interface FileRoutesByTo {
   '/inscricao/$vagaId': typeof InscricaoVagaIdRoute
   '/planos-desenvolvimento/gestao': typeof PlanosDesenvolvimentoGestaoRoute
   '/shop/historico': typeof ShopHistoricoRoute
+  '/inscricao/$vagaId/disc': typeof InscricaoVagaIdDiscRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -343,6 +351,7 @@ export interface FileRoutesById {
   '/inscricao/$vagaId': typeof InscricaoVagaIdRoute
   '/planos-desenvolvimento/gestao': typeof PlanosDesenvolvimentoGestaoRoute
   '/shop/historico': typeof ShopHistoricoRoute
+  '/inscricao_/$vagaId/disc': typeof InscricaoVagaIdDiscRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -383,6 +392,7 @@ export interface FileRouteTypes {
     | '/inscricao/$vagaId'
     | '/planos-desenvolvimento/gestao'
     | '/shop/historico'
+    | '/inscricao/$vagaId/disc'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -421,6 +431,7 @@ export interface FileRouteTypes {
     | '/inscricao/$vagaId'
     | '/planos-desenvolvimento/gestao'
     | '/shop/historico'
+    | '/inscricao/$vagaId/disc'
   id:
     | '__root__'
     | '/'
@@ -459,6 +470,7 @@ export interface FileRouteTypes {
     | '/inscricao/$vagaId'
     | '/planos-desenvolvimento/gestao'
     | '/shop/historico'
+    | '/inscricao_/$vagaId/disc'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -496,6 +508,7 @@ export interface RootRouteChildren {
   VagasRoute: typeof VagasRoute
   InscricaoVagaIdRoute: typeof InscricaoVagaIdRoute
   ShopHistoricoRoute: typeof ShopHistoricoRoute
+  InscricaoVagaIdDiscRoute: typeof InscricaoVagaIdDiscRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -752,6 +765,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopHistoricoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/inscricao_/$vagaId/disc': {
+      id: '/inscricao_/$vagaId/disc'
+      path: '/inscricao/$vagaId/disc'
+      fullPath: '/inscricao/$vagaId/disc'
+      preLoaderRoute: typeof InscricaoVagaIdDiscRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -815,6 +835,7 @@ const rootRouteChildren: RootRouteChildren = {
   VagasRoute: VagasRoute,
   InscricaoVagaIdRoute: InscricaoVagaIdRoute,
   ShopHistoricoRoute: ShopHistoricoRoute,
+  InscricaoVagaIdDiscRoute: InscricaoVagaIdDiscRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

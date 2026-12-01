@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -14,13 +14,18 @@ export const Route = createFileRoute("/inscricao/$vagaId")({
 });
 
 const LIMITE_CURRICULO_BYTES = 5 * 1024 * 1024;
-const LIMITE_FOTO_BYTES = 2 * 1024 * 1024;
+const LIMITE_FOTO_BYTES = 7 * 1024 * 1024;
 const TIPO_POR_EXTENSAO: Record<string, string> = {
   pdf: "application/pdf",
   doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 };
-const TIPOS_FOTO = ["image/jpeg", "image/png", "image/webp"];
+const TIPOS_FOTO = ["image/jpeg"];
+// Cartão com responsabilidades e requisitos da vaga. Oculto por enquanto; mude para true para exibir de novo.
+const MOSTRAR_DETALHES_VAGA = false;
+// Modo de teste: o botão do teste DISC abre a página sem exigir o formulário e sem registrar inscrição.
+// Deixe true só durante os testes. Mude para false antes de publicar para os candidatos.
+const PERMITIR_TESTE_DISC_SEM_INSCRICAO = true;
 
 // Campos de texto dentro do formulário branco.
 const CAMPO = "h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-600";
@@ -55,15 +60,29 @@ function Cartao({ children }: { children: ReactNode }) {
 
 function InscricaoPage() {
   const { vagaId } = Route.useParams();
+  const navigate = useNavigate();
   const vagaQuery = useQuery({
     queryKey: ["inscricao-vaga", vagaId],
-    queryFn: () => buscarVagaParaInscricao({ data: { vagaId } }),
+    queryFn: async () => {
+      try {
+        return await buscarVagaParaInscricao({ data: { vagaId } });
+      } catch (erro) {
+        // Registra o motivo real no console do navegador (a tela mostra uma mensagem genérica).
+        console.error("[inscricao] falha ao buscar a vaga:", erro);
+        throw erro;
+      }
+    },
     retry: false,
   });
 
   const hoje = new Date().toISOString().slice(0, 10);
   const [nome, setNome] = useState("");
   const [dataNascimento, setDataNascimento] = useState("");
+  const [motivacao, setMotivacao] = useState("");
+  const [possuiExperiencia, setPossuiExperiencia] = useState<boolean | null>(null);
+  const [tempoExperiencia, setTempoExperiencia] = useState("");
+  const [descricaoExperiencia, setDescricaoExperiencia] = useState("");
+  const [autorizaArmazenamento, setAutorizaArmazenamento] = useState(false);
   const [foto, setFoto] = useState<File | null>(null);
   const [fotoPreview, setFotoPreview] = useState<string | null>(null);
   const [erroFoto, setErroFoto] = useState("");
@@ -91,13 +110,21 @@ function InscricaoPage() {
           vagaId: vaga.id,
           nome,
           dataNascimento,
+          motivacao,
+          experienciaNaArea: possuiExperiencia === true,
+          tempoExperiencia,
+          descricaoExperiencia,
+          autorizaArmazenamento,
           consentimento: true,
           foto: { tipo: foto.type, base64: fotoBase64 },
           curriculo: curriculo && curriculoBase64 ? { tipo: tipoDoCurriculo(curriculo), base64: curriculoBase64 } : null,
         },
       });
     },
-    onSuccess: () => setEnviada(true),
+    onSuccess: (resultado) => {
+      // A inscrição já está registrada: segue para o teste DISC.
+      navigate({ to: "/inscricao/$vagaId/disc", params: { vagaId }, search: { candidatura: resultado.candidaturaId } });
+    },
     onError: (erro) => toast.error(erro instanceof Error ? erro.message : "Não foi possível enviar a inscrição. Tente novamente."),
   });
 
@@ -105,11 +132,11 @@ function InscricaoPage() {
     setErroFoto("");
     if (!arquivo) return;
     if (!TIPOS_FOTO.includes(arquivo.type)) {
-      setErroFoto("Envie uma imagem JPG, PNG ou WebP.");
+      setErroFoto("Envie a foto em formato JPG.");
       return;
     }
     if (arquivo.size > LIMITE_FOTO_BYTES) {
-      setErroFoto("A foto deve ter no máximo 2 MB.");
+      setErroFoto("A foto deve ter no máximo 7 MB.");
       return;
     }
     setFoto(arquivo);
@@ -136,6 +163,10 @@ function InscricaoPage() {
     if (!foto) {
       setErroFoto("A foto é obrigatória.");
       toast.error("Envie a sua foto para se inscrever.");
+      return;
+    }
+    if (possuiExperiencia === null) {
+      toast.error("Informe se você tem experiência na área.");
       return;
     }
     if (!consentimento) {
@@ -190,6 +221,7 @@ function InscricaoPage() {
         </p>
       </header>
 
+      {MOSTRAR_DETALHES_VAGA ? (
       <Cartao>
         <div className="grid gap-6">
           {vaga.responsabilidades ? (
@@ -212,6 +244,7 @@ function InscricaoPage() {
           </section>
         </div>
       </Cartao>
+      ) : null}
 
       <Cartao>
         {enviada ? (
@@ -222,9 +255,22 @@ function InscricaoPage() {
           </div>
         ) : (
           <form onSubmit={enviar} className="grid gap-6">
-            <h2 className="font-display text-xl font-semibold">Quero me inscrever</h2>
+            <h2 className="font-display text-xl font-semibold">Área do Candidato</h2>
 
-            <div className="flex items-start justify-between gap-6">
+            <div className="flex items-start gap-6">
+              <div className="grid shrink-0 justify-items-center gap-1.5">
+                <span className="text-sm font-medium">Foto <span className="text-red-600">*</span></span>
+                <label htmlFor="foto" className="grid size-[120px] cursor-pointer place-items-center overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-slate-100 transition hover:border-blue-600">
+                  {fotoPreview ? (
+                    <img src={fotoPreview} alt="Pré-visualização da sua foto" className="size-full object-cover" />
+                  ) : (
+                    <Camera className="size-8 text-slate-400" aria-hidden />
+                  )}
+                </label>
+                <input id="foto" type="file" accept="image/jpeg,.jpg" className="sr-only" onChange={(evento) => escolherFoto(evento.target.files?.[0])} />
+                {erroFoto ? <p className="max-w-[120px] text-center text-xs text-red-600">{erroFoto}</p> : null}
+              </div>
+
               <div className="grid min-w-0 flex-1 gap-4">
                 <label className="grid gap-1.5 text-sm font-medium">
                   <span>Nome Completo <span className="text-red-600">*</span></span>
@@ -234,19 +280,53 @@ function InscricaoPage() {
                   <span>Data de Nascimento <span className="text-red-600">*</span></span>
                   <input required type="date" min="1900-01-01" max={hoje} value={dataNascimento} onChange={(evento) => setDataNascimento(evento.target.value)} className={CAMPO} />
                 </label>
-              </div>
-
-              <div className="grid shrink-0 justify-items-center gap-1.5">
-                <span className="text-sm font-medium">Foto <span className="text-red-600">*</span></span>
-                <label htmlFor="foto" className="grid size-20 cursor-pointer place-items-center overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-slate-100 transition hover:border-blue-600">
-                  {fotoPreview ? (
-                    <img src={fotoPreview} alt="Pré-visualização da sua foto" className="size-full object-cover" />
-                  ) : (
-                    <Camera className="size-6 text-slate-400" aria-hidden />
-                  )}
+                <label className="grid gap-1.5 text-sm font-medium">
+                  <span>Por que você está se candidatando à vaga de {vaga.titulo}? <span className="text-red-600">*</span></span>
+                  <textarea required rows={5} maxLength={10000} value={motivacao} onChange={(evento) => setMotivacao(evento.target.value)} className={`${CAMPO} h-auto min-h-28 py-2`} />
+                  <span className="flex justify-between text-xs font-normal text-slate-500">
+                    <span>Aceita até 10.000 caracteres.</span>
+                    <span>{motivacao.length}/10.000</span>
+                  </span>
                 </label>
-                <input id="foto" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(evento) => escolherFoto(evento.target.files?.[0])} />
-                {erroFoto ? <p className="max-w-[10rem] text-center text-xs text-red-600">{erroFoto}</p> : null}
+
+                <fieldset className="grid gap-2 text-sm font-medium">
+                  <legend className="mb-1">Você possui alguma experiência na área? <span className="text-red-600">*</span></legend>
+                  <div className="flex gap-6">
+                    <label className="flex items-center gap-2 font-normal">
+                      <input type="radio" name="experiencia-na-area" checked={possuiExperiencia === true} onChange={() => setPossuiExperiencia(true)} className="size-4 accent-blue-700" />
+                      Sim
+                    </label>
+                    <label className="flex items-center gap-2 font-normal">
+                      <input
+                        type="radio"
+                        name="experiencia-na-area"
+                        checked={possuiExperiencia === false}
+                        onChange={() => {
+                          setPossuiExperiencia(false);
+                          setTempoExperiencia("");
+                          setDescricaoExperiencia("");
+                        }}
+                        className="size-4 accent-blue-700"
+                      />
+                      Não
+                    </label>
+                  </div>
+                </fieldset>
+
+                {possuiExperiencia === true ? (
+                  <label className="grid gap-1.5 text-sm font-medium">
+                    <span>Se sim, quanto tempo de experiência? <span className="text-red-600">*</span></span>
+                    <input required value={tempoExperiencia} onChange={(evento) => setTempoExperiencia(evento.target.value)} maxLength={100} placeholder="Ex.: 2 anos, 8 meses, 15 dias" className={CAMPO} />
+                  </label>
+                ) : null}
+
+                {possuiExperiencia === true ? (
+                <label className="grid gap-1.5 text-sm font-medium">
+                  <span>Conte-nos a sua experiência <span className="text-xs font-normal text-slate-500">(opcional)</span></span>
+                  <textarea rows={4} maxLength={10000} value={descricaoExperiencia} onChange={(evento) => setDescricaoExperiencia(evento.target.value)} className={`${CAMPO} h-auto min-h-24 py-2`} />
+                  <span className="flex justify-end text-xs font-normal text-slate-500">{descricaoExperiencia.length}/10.000</span>
+                </label>
+                ) : null}
               </div>
             </div>
 
@@ -265,9 +345,24 @@ function InscricaoPage() {
               <span>Autorizo o tratamento dos meus dados pessoais para este processo seletivo, conforme a Lei Geral de Proteção de Dados (LGPD). <span className="text-red-600">*</span></span>
             </label>
 
+            <label className="flex items-start gap-3 text-sm leading-relaxed">
+              <input type="checkbox" className="mt-1 size-4 shrink-0 accent-blue-700" checked={autorizaArmazenamento} onChange={(evento) => setAutorizaArmazenamento(evento.target.checked)} />
+              <span>Autorizo e tenho ciência de que os dados aqui informados serão armazenados em nosso banco de dados para futuras entrevistas. <span className="text-xs text-slate-500">(opcional)</span></span>
+            </label>
+
             <div className="flex justify-end">
-              <button type="submit" disabled={envio.isPending} className="rounded-full bg-blue-700 px-6 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60">
-                {envio.isPending ? "Enviando..." : "Enviar inscrição"}
+              <button
+                type="submit"
+                disabled={envio.isPending}
+                onClick={(evento) => {
+                  if (PERMITIR_TESTE_DISC_SEM_INSCRICAO) {
+                    evento.preventDefault();
+                    navigate({ to: "/inscricao/$vagaId/disc", params: { vagaId }, search: { candidatura: "teste" } });
+                  }
+                }}
+                className="rounded-full bg-yellow-400 px-6 py-2.5 text-sm font-bold text-slate-900 shadow transition hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {envio.isPending ? "Enviando..." : "Realizar Teste Disc!!"}
               </button>
             </div>
           </form>
