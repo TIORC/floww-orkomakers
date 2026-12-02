@@ -20,7 +20,7 @@ import { gerarLinkAnexo } from "@/lib/inscricao.functions";
 
 export const Route = createFileRoute("/processos-seletivos")({ component: ProcessosPage });
 
-const ETAPAS = ["Novos", "Triagem", "Entrevista", "Proposta", "Contratado", "Reprovado"] as const;
+const ETAPAS = ["Novos", "Triagem", "Entrevista", "Proposta", "Reprovado", "Contratado"] as const;
 type Etapa = (typeof ETAPAS)[number];
 type Vaga = {
   id: string;
@@ -38,9 +38,14 @@ type Vaga = {
 const MOTIVOS_REPROVACAO = ["Não compareceu", "Desistência da vaga", "Não atendeu aos requisitos técnicos", "Perfil DISC incompatível com a vaga", "Não passou na entrevista", "Outro"] as const;
 type MotivoReprovacao = (typeof MOTIVOS_REPROVACAO)[number];
 // Dados que vêm da inscrição (banco).
-type Candidatura = { id: string; nome: string; dataNascimento: string; data: string; temCurriculo: boolean; motivacao: string; experienciaNaArea: boolean | null; tempoExperiencia: string; descricaoExperiencia: string; autorizaArmazenamento: boolean; perfilDisc: string };
+type Candidatura = { id: string; nome: string; endereco: string; bairro: string; cidade: string; cep: string; softSkills: string; hardSkills: string; telefone: string; email: string; dataNascimento: string; data: string; temCurriculo: boolean; motivacao: string; experienciaNaArea: boolean | null; tempoExperiencia: string; descricaoExperiencia: string; autorizaArmazenamento: boolean; perfilDisc: string };
 // Etapa e observações ainda ficam só nesta tela (não são gravadas no banco).
-type Acompanhamento = { etapa: Etapa; observacoes: string; motivo?: MotivoReprovacao | undefined; justificativa?: string | undefined };
+type Entrevista = { local: string; data: string; horario: string; levar: string; mensagem: string };
+const MENSAGEM_BOA_SORTE = "Desejamos uma ótima entrevista! Fique tranquilo(a), queremos conhecer você melhor. Boa sorte!";
+const ENTREVISTA_VAZIA: Entrevista = { local: "", data: "", horario: "", levar: "", mensagem: MENSAGEM_BOA_SORTE };
+const formatarDataIso = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "—");
+
+type Acompanhamento = { etapa: Etapa; observacoes: string; entrevista?: Entrevista | undefined; motivo?: MotivoReprovacao | undefined; justificativa?: string | undefined };
 type Pessoa = Candidatura & Acompanhamento;
 
 const db = supabase as unknown as SupabaseClient<any>;
@@ -108,13 +113,21 @@ async function listarVagasProcessos(): Promise<Vaga[]> {
 async function listarCandidaturas(vagaId: string): Promise<Candidatura[]> {
   const { data, error } = await db
     .from("candidaturas")
-    .select("id, nome, data_nascimento, criado_em, curriculo_caminho, motivacao, experiencia_na_area, tempo_experiencia, descricao_experiencia, autoriza_armazenamento, perfil_disc")
+    .select("id, nome, endereco, bairro, cidade, cep, soft_skills, hard_skills, telefone, email, data_nascimento, criado_em, curriculo_caminho, motivacao, experiencia_na_area, tempo_experiencia, descricao_experiencia, autoriza_armazenamento, perfil_disc")
     .eq("vaga_id", vagaId)
     .order("criado_em", { ascending: false });
   if (error) throw error;
-  return ((data ?? []) as { id: string; nome: string; data_nascimento: string | null; criado_em: string; curriculo_caminho: string | null; motivacao: string | null; experiencia_na_area: boolean | null; tempo_experiencia: string | null; descricao_experiencia: string | null; autoriza_armazenamento: boolean | null; perfil_disc: string | null }[]).map((linha) => ({
+  return ((data ?? []) as { id: string; nome: string; endereco: string | null; bairro: string | null; cidade: string | null; cep: string | null; soft_skills: string | null; hard_skills: string | null; telefone: string | null; email: string | null; data_nascimento: string | null; criado_em: string; curriculo_caminho: string | null; motivacao: string | null; experiencia_na_area: boolean | null; tempo_experiencia: string | null; descricao_experiencia: string | null; autoriza_armazenamento: boolean | null; perfil_disc: string | null }[]).map((linha) => ({
     id: linha.id,
     nome: linha.nome,
+    endereco: linha.endereco ?? "",
+    bairro: linha.bairro ?? "",
+    cidade: linha.cidade ?? "",
+    cep: linha.cep ? linha.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2") : "",
+    softSkills: linha.soft_skills ?? "",
+    hardSkills: linha.hard_skills ?? "",
+    telefone: linha.telefone ?? "",
+    email: linha.email ?? "",
     dataNascimento: linha.data_nascimento ? formatarData(linha.data_nascimento) : "Não informada",
     data: formatarData(linha.criado_em),
     temCurriculo: Boolean(linha.curriculo_caminho),
@@ -127,7 +140,24 @@ async function listarCandidaturas(vagaId: string): Promise<Candidatura[]> {
   }));
 }
 
-// Foto do candidato (80x80) carregada por um link temporário, só quando a ficha dele está aberta.
+function formatarTelefone(valor: string) {
+  const d = valor.replace(/\D/g, "");
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return valor || "—";
+}
+
+// Idade a partir de "dd/mm/aaaa"; devolve "—" se a data não foi informada.
+function idadeDe(dataBr: string) {
+  const [d, m, a] = dataBr.split("/").map(Number);
+  if (!d || !m || !a) return "—";
+  const hoje = new Date();
+  let idade = hoje.getFullYear() - a;
+  if (hoje.getMonth() + 1 < m || (hoje.getMonth() + 1 === m && hoje.getDate() < d)) idade--;
+  return `${idade} anos`;
+}
+
+// Foto do candidato (128x128) carregada por um link temporário, só quando a ficha dele está aberta.
 function FotoCandidato({ candidaturaId }: { candidaturaId: string }) {
   const foto = useQuery({
     queryKey: ["candidatura-foto", candidaturaId],
@@ -135,7 +165,7 @@ function FotoCandidato({ candidaturaId }: { candidaturaId: string }) {
     retry: false,
   });
   return (
-    <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted">
+    <div className="grid size-36 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted">
       {foto.data ? <img src={foto.data.url} alt="Foto do candidato" className="size-full object-cover" /> : <span className="text-xs text-muted-foreground">{foto.isError ? "Sem foto" : "..."}</span>}
     </div>
   );
@@ -221,6 +251,7 @@ function ProcessosPage() {
   const [filtroStatus, setFiltroStatus] = useState<"todos" | "ativos" | "fechados">("todos");
   const [dialogoAberto, setDialogoAberto] = useState(false);
   const [acompanhamento, setAcompanhamento] = useState<Record<string, Acompanhamento>>({});
+  const [entrevistando, setEntrevistando] = useState<{ id: string; dados: Entrevista } | null>(null);
   const [reprovando, setReprovando] = useState<{ id: string; motivo: MotivoReprovacao | ""; justificativa: string } | null>(null);
 
   const vagasQuery = useQuery({ queryKey: ["processos-vagas"], queryFn: listarVagasProcessos });
@@ -236,6 +267,7 @@ function ProcessosPage() {
     ...candidatura,
     etapa: acompanhamento[candidatura.id]?.etapa ?? "Novos",
     observacoes: acompanhamento[candidatura.id]?.observacoes ?? "",
+    entrevista: acompanhamento[candidatura.id]?.entrevista,
     motivo: acompanhamento[candidatura.id]?.motivo,
     justificativa: acompanhamento[candidatura.id]?.justificativa,
   }));
@@ -286,7 +318,20 @@ function ProcessosPage() {
       setReprovando({ id, motivo: "", justificativa: "" });
       return;
     }
+    if (etapa === "Entrevista") {
+      if (acompanhamento[id]?.etapa === "Entrevista") return;
+      setEntrevistando({ id, dados: acompanhamento[id]?.entrevista ?? ENTREVISTA_VAZIA });
+      return;
+    }
     atualizarAcompanhamento(id, { etapa, motivo: undefined, justificativa: undefined });
+  }
+
+  function confirmarEntrevista() {
+    if (!entrevistando) return;
+    const { dados } = entrevistando;
+    if (!dados.local.trim() || !dados.data || !dados.horario) return;
+    atualizarAcompanhamento(entrevistando.id, { etapa: "Entrevista", motivo: undefined, justificativa: undefined, entrevista: { ...dados, local: dados.local.trim(), levar: dados.levar.trim(), mensagem: dados.mensagem.trim() } });
+    setEntrevistando(null);
   }
 
   function confirmarReprovacao() {
@@ -326,8 +371,31 @@ function ProcessosPage() {
         <div className="mt-5 overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Cargo</TableHead><TableHead>Setor</TableHead><TableHead>Gestor</TableHead><TableHead>Nº de candidatos</TableHead><TableHead>Data de abertura</TableHead><TableHead>Status</TableHead><TableHead>Inscrição</TableHead></TableRow></TableHeader><TableBody>{filtradas.map(v => <TableRow key={v.id} onClick={() => setVagaSelecionadaId(v.id)} className="cursor-pointer"><TableCell className="font-medium">{v.cargo}</TableCell><TableCell>{v.setor}</TableCell><TableCell>{v.gestor}</TableCell><TableCell><span className="flex items-center gap-2"><Users className="size-4 text-muted-foreground"/>{v.candidatos}</span></TableCell><TableCell>{v.abertura}</TableCell><TableCell><StatusToggle ativo={v.status === "Ativo"} rotulo={v.cargo} onAlternar={() => statusVaga.mutate({ id: v.id, status: v.status === "Ativo" ? "encerrada" : "ativa" })} /></TableCell><TableCell><div className="flex flex-wrap gap-2"><ControleInscricoes vaga={v} processando={inscricoesVaga.isPending} onAlternar={abertas => inscricoesVaga.mutate({ id: v.id, abertas })} /><BotaoLinkInscricao vaga={v} /></div></TableCell></TableRow>)}</TableBody></Table>{vagasQuery.isPending ? <p className="py-12 text-center text-sm text-muted-foreground">Carregando processos...</p> : null}{vagasQuery.isError ? <p className="py-12 text-center text-sm text-destructive">Não foi possível carregar os processos.</p> : null}{!vagasQuery.isPending && filtradas.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">Nenhum processo encontrado{busca ? <> para “{busca}”</> : null}.</p>}</div>
       </>}
     </CardContent></Card>
-    <Sheet open={!!pessoaAtiva} onOpenChange={open => !open && setPessoaAtivaId(null)}><SheetContent className="w-full overflow-y-auto sm:max-w-md"><SheetHeader className="text-left"><SheetTitle>{pessoaAtiva?.nome}</SheetTitle><SheetDescription>Detalhes da candidatura</SheetDescription></SheetHeader>{pessoaAtiva && <div className="mt-7 space-y-6"><div className="flex items-start justify-between gap-4"><div className="space-y-4 text-sm"><p className="flex items-center gap-3"><CalendarDays className="size-4 text-panel-label"/>Nascimento: {pessoaAtiva.dataNascimento}</p></div><FotoCandidato candidaturaId={pessoaAtiva.id} /></div><div className="space-y-4 text-sm">{pessoaAtiva.temCurriculo ? <button type="button" onClick={() => abrirCurriculo(pessoaAtiva.id)} className="flex items-center gap-3 text-left text-brand underline"><FileText className="size-4"/>Abrir currículo</button> : <p className="flex items-center gap-3 text-panel-label"><FileText className="size-4"/>Currículo não enviado</p>}<p className="flex items-center gap-3"><MapPin className="size-4 text-panel-label"/>Candidatura em {pessoaAtiva.data}</p><div className="space-y-1"><p className="text-sm font-medium">Por que se candidatou</p><p className="whitespace-pre-wrap text-sm text-panel-label">{pessoaAtiva.motivacao || "Não respondido"}</p></div><div className="space-y-1"><p className="text-sm font-medium">Experiência na área</p><p className="text-sm text-panel-label">{pessoaAtiva.experienciaNaArea === null ? "Não respondido" : pessoaAtiva.experienciaNaArea ? `Sim, ${pessoaAtiva.tempoExperiencia || "tempo não informado"}` : "Não"}</p>{pessoaAtiva.descricaoExperiencia ? <p className="whitespace-pre-wrap text-sm text-panel-label">{pessoaAtiva.descricaoExperiencia}</p> : null}</div><div className="space-y-1"><p className="text-sm font-medium">Autoriza guardar os dados para futuras entrevistas</p><p className="text-sm text-panel-label">{pessoaAtiva.autorizaArmazenamento ? "Sim" : "Não"}</p></div><div className="space-y-1"><p className="text-sm font-medium">Teste DISC</p><p className="text-sm text-panel-label">{pessoaAtiva.perfilDisc || "Ainda não realizado"}</p></div></div><div><label htmlFor="etapa" className="mb-2 block text-sm font-medium">Etapa atual</label><select id="etapa" value={pessoaAtiva.etapa} onChange={e => moverPessoa(pessoaAtiva.id, e.target.value as Etapa)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">{ETAPAS.map(e => <option key={e}>{e}</option>)}</select></div>{pessoaAtiva.etapa === "Reprovado" && pessoaAtiva.motivo && <div className="rounded-lg border border-red-500/40 bg-red-500/5 p-3 text-sm"><p className="font-semibold text-red-500">Motivo: {pessoaAtiva.motivo}</p><p className="mt-1 whitespace-pre-wrap">{pessoaAtiva.justificativa}</p></div>}<div><label htmlFor="observacoes" className="mb-2 block text-sm font-medium">Observações</label><Textarea id="observacoes" rows={5} placeholder="Adicione observações sobre este candidato..." value={pessoaAtiva.observacoes} onChange={e => atualizarAcompanhamento(pessoaAtiva.id, { observacoes: e.target.value })}/></div></div>}</SheetContent></Sheet>
-    {reprovando && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="presentation"><div role="dialog" aria-modal="true" aria-labelledby="reprovacao-titulo" className="w-full max-w-md rounded-2xl border border-panel-active bg-panel p-6 shadow-2xl"><h2 id="reprovacao-titulo" className="font-display text-xl font-semibold text-white">Reprovar candidato</h2><p className="mt-1 text-sm text-white/80">Informe o motivo e por que a pessoa foi reprovada.</p><div className="mt-5 grid gap-4"><label className="grid gap-1.5 text-sm font-semibold text-white">Motivo <span className="text-destructive">*</span><select value={reprovando.motivo} onChange={e => setReprovando({ ...reprovando, motivo: e.target.value as MotivoReprovacao })} className="h-10 w-full rounded-lg border border-panel-active bg-background px-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-brand"><option value="">Selecione um motivo</option>{MOTIVOS_REPROVACAO.map(m => <option key={m} value={m}>{m}</option>)}</select></label><label className="grid gap-1.5 text-sm font-semibold text-white">Por que a pessoa foi reprovada? <span className="text-destructive">*</span><textarea rows={4} value={reprovando.justificativa} onChange={e => setReprovando({ ...reprovando, justificativa: e.target.value })} placeholder="Descreva o motivo com detalhes..." className="w-full rounded-lg border border-panel-active bg-background px-3 py-2 text-sm text-white outline-none placeholder:text-white/50 focus-visible:ring-2 focus-visible:ring-brand" /></label></div><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setReprovando(null)} className="rounded-lg border border-panel-active px-4 py-2 text-sm font-semibold text-white transition hover:bg-panel-active">Cancelar</button><button type="button" onClick={confirmarReprovacao} disabled={!reprovando.motivo || !reprovando.justificativa.trim()} className="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">Confirmar reprovação</button></div></div></div>}
+    <Sheet open={!!pessoaAtiva} onOpenChange={open => !open && setPessoaAtivaId(null)}><SheetContent className="w-full overflow-y-auto p-0 sm:max-w-2xl"><SheetHeader className="space-y-0 bg-brand px-6 py-4 text-left"><SheetTitle className="text-base font-semibold text-slate-900">Ficha do candidato</SheetTitle><SheetDescription className="sr-only">Detalhes da candidatura</SheetDescription></SheetHeader>{pessoaAtiva && <div className="px-6 pb-8 pt-6">
+      <div className="flex items-center gap-5 border-b border-border pb-6"><FotoCandidato candidaturaId={pessoaAtiva.id} /><div className="min-w-0 space-y-2"><h2 className="break-words font-display text-2xl font-bold">{pessoaAtiva.nome}</h2><span className="inline-block rounded-full bg-amber-400/20 px-3 py-0.5 text-xs font-semibold text-amber-400">Etapa: {pessoaAtiva.etapa}</span><p className="text-xs text-panel-label">Candidatura em {pessoaAtiva.data}</p></div></div>
+      <section className="space-y-3 border-b border-border py-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Contato</h3><dl className="grid grid-cols-2 gap-4 text-sm"><div><dt className="text-xs text-panel-label">Telefone</dt><dd className="font-semibold">{formatarTelefone(pessoaAtiva.telefone)}</dd></div><div className="min-w-0"><dt className="text-xs text-panel-label">E-mail</dt><dd className="break-all font-semibold">{pessoaAtiva.email || "—"}</dd></div></dl></section>
+      <section className="space-y-3 border-b border-border py-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Dados pessoais</h3><dl className="grid grid-cols-2 gap-4 text-sm"><div><dt className="text-xs text-panel-label">Nascimento</dt><dd className="font-semibold">{pessoaAtiva.dataNascimento}</dd></div><div><dt className="text-xs text-panel-label">Idade</dt><dd className="font-semibold">{idadeDe(pessoaAtiva.dataNascimento)}</dd></div><div className="col-span-2"><dt className="text-xs text-panel-label">Endereço</dt><dd className="font-semibold">{pessoaAtiva.endereco || "—"}</dd></div><div><dt className="text-xs text-panel-label">Bairro</dt><dd className="font-semibold">{pessoaAtiva.bairro || "—"}</dd></div><div><dt className="text-xs text-panel-label">Cidade</dt><dd className="font-semibold">{pessoaAtiva.cidade || "—"}</dd></div><div><dt className="text-xs text-panel-label">CEP</dt><dd className="font-semibold">{pessoaAtiva.cep || "—"}</dd></div></dl></section>
+      <section className="space-y-4 border-b border-border py-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Informações de seleção</h3><div className="space-y-1"><p className="text-xs text-panel-label">Objetivo profissional</p><p className="whitespace-pre-wrap text-sm font-semibold">{pessoaAtiva.motivacao || "Não respondido"}</p></div><div className="space-y-1"><p className="text-xs text-panel-label">Soft skills</p><p className="whitespace-pre-wrap text-sm font-semibold">{pessoaAtiva.softSkills || "Não informado"}</p></div><div className="space-y-1"><p className="text-xs text-panel-label">Hard skills</p><p className="whitespace-pre-wrap text-sm font-semibold">{pessoaAtiva.hardSkills || "Não informado"}</p></div><div className="space-y-1"><p className="text-xs text-panel-label">Experiência na área</p><p className="text-sm font-semibold">{pessoaAtiva.experienciaNaArea === null ? "Não respondido" : pessoaAtiva.experienciaNaArea ? `Sim, ${pessoaAtiva.tempoExperiencia || "tempo não informado"}` : "Não"}</p>{pessoaAtiva.descricaoExperiencia ? <p className="whitespace-pre-wrap text-sm">{pessoaAtiva.descricaoExperiencia}</p> : null}</div><dl className="grid grid-cols-2 gap-4 text-sm"><div><dt className="text-xs text-panel-label">Teste DISC</dt><dd className="font-semibold">{pessoaAtiva.perfilDisc || "Ainda não realizado"}</dd></div><div><dt className="text-xs text-panel-label">Guardar dados para futuras entrevistas</dt><dd className="font-semibold">{pessoaAtiva.autorizaArmazenamento ? "Sim" : "Não"}</dd></div></dl></section>
+      <section className="space-y-3 border-b border-border py-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Arquivos</h3>{pessoaAtiva.temCurriculo ? <button type="button" onClick={() => abrirCurriculo(pessoaAtiva.id)} className="flex items-center gap-3 text-left text-sm text-brand underline"><FileText className="size-4"/>Abrir currículo</button> : <p className="flex items-center gap-3 text-sm text-panel-label"><FileText className="size-4"/>Sem currículo enviado</p>}</section>
+      <section className="space-y-4 pt-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Acompanhamento</h3><div><label htmlFor="etapa" className="mb-2 block text-xs text-panel-label">Etapa atual</label><select id="etapa" value={pessoaAtiva.etapa} onChange={e => moverPessoa(pessoaAtiva.id, e.target.value as Etapa)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">{ETAPAS.map(e => <option key={e}>{e}</option>)}</select></div>{pessoaAtiva.etapa === "Entrevista" && pessoaAtiva.entrevista && <div className="space-y-1 rounded-lg border border-brand/40 bg-brand/5 p-3 text-sm"><p className="font-semibold text-brand">Entrevista: {formatarDataIso(pessoaAtiva.entrevista.data)} às {pessoaAtiva.entrevista.horario}</p><p>Local: {pessoaAtiva.entrevista.local}</p>{pessoaAtiva.entrevista.levar ? <p className="whitespace-pre-wrap">Levar: {pessoaAtiva.entrevista.levar}</p> : null}<button type="button" onClick={() => setEntrevistando({ id: pessoaAtiva.id, dados: pessoaAtiva.entrevista ?? ENTREVISTA_VAZIA })} className="pt-1 text-xs font-semibold text-brand underline">Editar dados da entrevista</button></div>}{pessoaAtiva.etapa === "Reprovado" && pessoaAtiva.motivo && <div className="rounded-lg border border-red-500/40 bg-red-500/5 p-3 text-sm"><p className="font-semibold text-red-500">Motivo: {pessoaAtiva.motivo}</p><p className="mt-1 whitespace-pre-wrap">{pessoaAtiva.justificativa}</p></div>}<div><label htmlFor="observacoes" className="mb-2 block text-xs text-panel-label">Observações</label><Textarea id="observacoes" rows={5} placeholder="Adicione observações sobre este candidato..." value={pessoaAtiva.observacoes} onChange={e => atualizarAcompanhamento(pessoaAtiva.id, { observacoes: e.target.value })}/></div></section>
+    </div>}</SheetContent></Sheet>
+    {entrevistando && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="presentation"><div role="dialog" aria-modal="true" aria-labelledby="entrevista-titulo" className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-panel-active bg-panel p-5 shadow-2xl"><h2 id="entrevista-titulo" className="font-display text-xl font-semibold text-white">Agendar entrevista</h2><p className="mt-1 text-sm text-white/80">Informe os dados da entrevista com <strong>{pessoas.find(p => p.id === entrevistando.id)?.nome}</strong>.</p>
+      <div className="mt-4 grid gap-4">
+        <div className="grid content-start gap-4">
+          <label className="grid gap-1.5 text-sm font-semibold text-white"><span>Local da entrevista <span className="text-destructive">*</span></span><input value={entrevistando.dados.local} onChange={e => setEntrevistando({ ...entrevistando, dados: { ...entrevistando.dados, local: e.target.value } })} maxLength={300} placeholder="Endereço, sala ou link da videochamada" className="h-10 w-full rounded-lg border border-panel-active bg-background px-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-brand" /></label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="grid gap-1.5 text-sm font-semibold text-white"><span>Data <span className="text-destructive">*</span></span><input type="date" value={entrevistando.dados.data} onChange={e => setEntrevistando({ ...entrevistando, dados: { ...entrevistando.dados, data: e.target.value } })} className="h-10 w-full rounded-lg border border-panel-active bg-background px-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-brand" /></label>
+            <label className="grid gap-1.5 text-sm font-semibold text-white"><span>Horário <span className="text-destructive">*</span></span><input type="time" value={entrevistando.dados.horario} onChange={e => setEntrevistando({ ...entrevistando, dados: { ...entrevistando.dados, horario: e.target.value } })} className="h-10 w-full rounded-lg border border-panel-active bg-background px-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-brand" /></label>
+          </div>
+          <label className="grid gap-1.5 text-sm font-semibold text-white"><span>O que o participante precisa trazer</span><textarea rows={3} value={entrevistando.dados.levar} onChange={e => setEntrevistando({ ...entrevistando, dados: { ...entrevistando.dados, levar: e.target.value } })} maxLength={1000} placeholder="Ex.: documento com foto, currículo impresso, portfólio..." className="w-full rounded-lg border border-panel-active bg-background px-3 py-2 text-sm text-white outline-none placeholder:text-white/50 focus-visible:ring-2 focus-visible:ring-brand" /></label>
+        </div>
+        <div className="grid content-start gap-4">
+          <label className="grid gap-1.5 text-sm font-semibold text-white"><span>Mensagem para o participante</span><textarea rows={4} value={entrevistando.dados.mensagem} onChange={e => setEntrevistando({ ...entrevistando, dados: { ...entrevistando.dados, mensagem: e.target.value } })} maxLength={1000} className="w-full rounded-lg border border-panel-active bg-background px-3 py-2 text-sm text-white outline-none placeholder:text-white/50 focus-visible:ring-2 focus-visible:ring-brand" /></label>
+          <p className="text-xs text-white/60">Já vem com uma mensagem de boa sorte; edite como preferir.</p>
+        </div>
+      </div>
+      <div className="mt-4 flex justify-end gap-3"><button type="button" onClick={() => setEntrevistando(null)} className="rounded-lg border border-panel-active px-4 py-2 text-sm font-semibold text-white transition hover:bg-panel-active">Cancelar</button><button type="button" onClick={confirmarEntrevista} disabled={!entrevistando.dados.local.trim() || !entrevistando.dados.data || !entrevistando.dados.horario} className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-slate-900 shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">Confirmar entrevista</button></div></div></div>}
+    {reprovando && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="presentation"><div role="dialog" aria-modal="true" aria-labelledby="reprovacao-titulo" className="w-full max-w-md rounded-2xl border border-panel-active bg-panel p-6 shadow-2xl"><h2 id="reprovacao-titulo" className="font-display text-xl font-semibold text-white">Reprovar candidato</h2><p className="mt-1 text-sm text-white/80">Informe o motivo e por que a pessoa foi reprovada.</p><div className="mt-5 grid gap-4"><label className="grid gap-1.5 text-sm font-semibold text-white"><span>Motivo <span className="text-destructive">*</span></span><select value={reprovando.motivo} onChange={e => setReprovando({ ...reprovando, motivo: e.target.value as MotivoReprovacao })} className="h-10 w-full rounded-lg border border-panel-active bg-background px-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-brand"><option value="">Selecione um motivo</option>{MOTIVOS_REPROVACAO.map(m => <option key={m} value={m}>{m}</option>)}</select></label><label className="grid gap-1.5 text-sm font-semibold text-white"><span>Por que a pessoa foi reprovada? <span className="text-destructive">*</span></span><textarea rows={4} value={reprovando.justificativa} onChange={e => setReprovando({ ...reprovando, justificativa: e.target.value })} placeholder="Descreva o motivo com detalhes..." className="w-full rounded-lg border border-panel-active bg-background px-3 py-2 text-sm text-white outline-none placeholder:text-white/50 focus-visible:ring-2 focus-visible:ring-brand" /></label></div><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setReprovando(null)} className="rounded-lg border border-panel-active px-4 py-2 text-sm font-semibold text-white transition hover:bg-panel-active">Cancelar</button><button type="button" onClick={confirmarReprovacao} disabled={!reprovando.motivo || !reprovando.justificativa.trim()} className="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">Confirmar reprovação</button></div></div></div>}
     <AbrirProcessoDialog open={dialogoAberto} onOpenChange={setDialogoAberto} onCriar={(novo) => abrirProcesso.mutate(novo)} />
   </main></div>;
 }

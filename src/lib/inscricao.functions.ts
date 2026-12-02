@@ -66,10 +66,18 @@ export const enviarInscricao = createServerFn({ method: "POST" })
         vagaId: z.string().uuid(),
         nome: z.string().trim().min(2, "Informe seu nome completo.").max(120),
         dataNascimento,
+        endereco: z.string().trim().min(3, "Informe seu endereço.").max(300, "O endereço aceita no máximo 300 caracteres."),
+        bairro: z.string().trim().min(2, "Informe seu bairro.").max(100, "O bairro aceita no máximo 100 caracteres."),
+        cidade: z.string().trim().min(2, "Informe sua cidade.").max(100, "A cidade aceita no máximo 100 caracteres."),
+        cep: z.string().trim().refine((v) => /^\d{8}$/.test(v.replace(/\D/g, "")), "Informe um CEP válido com 8 dígitos."),
+        softSkills: z.string().trim().min(1, "Informe suas soft skills.").max(2000, "As soft skills aceitam no máximo 2.000 caracteres."),
+        hardSkills: z.string().trim().min(1, "Informe suas hard skills.").max(2000, "As hard skills aceitam no máximo 2.000 caracteres."),
+        telefone: z.string().trim().refine((v) => /^\d{10,11}$/.test(v.replace(/\D/g, "")), "Informe um telefone válido com DDD."),
+        email: z.string().trim().toLowerCase().max(254).email("Informe um e-mail válido."),
         motivacao: z
           .string()
           .trim()
-          .min(1, "Conte por que você está se candidatando a esta vaga.")
+          .min(1, "Informe o seu objetivo profissional.")
           .max(10000, "A resposta aceita no máximo 10.000 caracteres."),
         experienciaNaArea: z.boolean({ errorMap: () => ({ message: "Informe se você tem experiência na área." }) }),
         tempoExperiencia: z.string().trim().max(100, "O tempo de experiência é muito longo."),
@@ -85,8 +93,7 @@ export const enviarInscricao = createServerFn({ method: "POST" })
           .object({
             tipo: z.enum(["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]),
             base64: z.string().min(1).max(Math.ceil((LIMITE_CURRICULO_BYTES * 4) / 3) + 4),
-          })
-          .nullable(),
+          }),
       })
       .parse(d),
   )
@@ -143,6 +150,14 @@ export const enviarInscricao = createServerFn({ method: "POST" })
         p_descricao_experiencia: data.descricaoExperiencia || null,
         p_autoriza_armazenamento: data.autorizaArmazenamento,
         p_perfil_disc: data.perfilDisc,
+        p_telefone: data.telefone,
+        p_email: data.email,
+        p_soft_skills: data.softSkills,
+        p_endereco: data.endereco,
+        p_bairro: data.bairro,
+        p_cidade: data.cidade,
+        p_cep: data.cep,
+        p_hard_skills: data.hardSkills,
       });
       if (error) {
         console.error("[inscricao] erro ao registrar a inscrição:", error);

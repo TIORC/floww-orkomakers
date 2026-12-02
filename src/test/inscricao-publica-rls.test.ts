@@ -70,6 +70,9 @@ beforeAll(async () => {
     "20261130000011_inscricao_experiencia.sql",
     "20261130000012_inscricao_autoriza_armazenamento.sql",
     "20261130000013_inscricao_perfil_disc.sql",
+    "20261130000014_inscricao_contato.sql",
+    "20261130000015_inscricao_skills.sql",
+    "20261130000016_inscricao_endereco.sql",
   ]) {
     await db.exec(readFileSync(new URL(`../../supabase/migrations/${arquivo}`, import.meta.url), "utf8"));
   }
@@ -182,6 +185,48 @@ describe("registrar inscrição", () => {
       ["60000000-0000-0000-0000-000000000099"],
     );
     expect(padrao.rows[0]?.autoriza_armazenamento).toBe(false);
+  });
+
+  it("guarda telefone (só dígitos) e e-mail, e recusa valores inválidos", async () => {
+    await asAnon((tx) =>
+      tx.query("SELECT public.registrar_inscricao($1, $2, 'Com Contato', '1995-05-10', $3, NULL, true, p_motivacao => 'Motivo', p_experiencia_na_area => false, p_telefone => '(11) 91234-5678', p_email => ' Pessoa@Email.com ')", [
+        "60000000-0000-0000-0000-0000000000e1",
+        vagaAberta,
+        fotoExistente,
+      ]),
+    );
+    const linha = await db.query<{ telefone: string; email: string }>("SELECT telefone, email FROM public.candidaturas WHERE id = $1", ["60000000-0000-0000-0000-0000000000e1"]);
+    expect(linha.rows[0]).toEqual({ telefone: "11912345678", email: "pessoa@email.com" });
+    await expect(
+      asAnon((tx) =>
+        tx.query("SELECT public.registrar_inscricao($1, $2, 'Tel Ruim', '1995-05-10', $3, NULL, true, p_motivacao => 'Motivo', p_experiencia_na_area => false, p_telefone => '123', p_email => 'a@b.com')", [
+          "60000000-0000-0000-0000-0000000000e2",
+          vagaAberta,
+          fotoExistente,
+        ]),
+      ),
+    ).rejects.toThrow(/telefone/);
+    await expect(
+      asAnon((tx) =>
+        tx.query("SELECT public.registrar_inscricao($1, $2, 'Email Ruim', '1995-05-10', $3, NULL, true, p_motivacao => 'Motivo', p_experiencia_na_area => false, p_telefone => '11912345678', p_email => 'semarroba')", [
+          "60000000-0000-0000-0000-0000000000e3",
+          vagaAberta,
+          fotoExistente,
+        ]),
+      ),
+    ).rejects.toThrow(/e-mail/);
+  });
+
+  it("guarda soft e hard skills", async () => {
+    await asAnon((tx) =>
+      tx.query("SELECT public.registrar_inscricao($1, $2, 'Com Skills', '1995-05-10', $3, NULL, true, p_motivacao => 'Motivo', p_experiencia_na_area => false, p_soft_skills => ' Comunicação ', p_hard_skills => 'Excel', p_endereco => ' Rua A, 10 ', p_bairro => 'Centro', p_cidade => 'Maracás', p_cep => '45.360-000')", [
+        "60000000-0000-0000-0000-0000000000f1",
+        vagaAberta,
+        fotoExistente,
+      ]),
+    );
+    const linha = await db.query<{ soft_skills: string; hard_skills: string; endereco: string; bairro: string; cidade: string; cep: string }>("SELECT soft_skills, hard_skills, endereco, bairro, cidade, cep FROM public.candidaturas WHERE id = $1", ["60000000-0000-0000-0000-0000000000f1"]);
+    expect(linha.rows[0]).toEqual({ soft_skills: "Comunicação", hard_skills: "Excel", endereco: "Rua A, 10", bairro: "Centro", cidade: "Maracás", cep: "45360000" });
   });
 
   it("guarda o perfil DISC quando informado e recusa valor fora da lista", async () => {

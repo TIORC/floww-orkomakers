@@ -78,6 +78,14 @@ function InscricaoPage() {
   const hoje = new Date().toISOString().slice(0, 10);
   const [nome, setNome] = useState("");
   const [dataNascimento, setDataNascimento] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const [email, setEmail] = useState("");
+  const [endereco, setEndereco] = useState("");
+  const [bairro, setBairro] = useState("");
+  const [cidade, setCidade] = useState("");
+  const [cep, setCep] = useState("");
+  const [softSkills, setSoftSkills] = useState("");
+  const [hardSkills, setHardSkills] = useState("");
   const [motivacao, setMotivacao] = useState("");
   const [possuiExperiencia, setPossuiExperiencia] = useState<boolean | null>(null);
   const [tempoExperiencia, setTempoExperiencia] = useState("");
@@ -104,12 +112,21 @@ function InscricaoPage() {
       if (!vaga) throw new Error("Esta vaga não está disponível para inscrição.");
       if (!foto) throw new Error("Envie a sua foto para se inscrever.");
       const fotoBase64 = await lerComoBase64(foto);
-      const curriculoBase64 = curriculo ? await lerComoBase64(curriculo) : null;
+      if (!curriculo) throw new Error("Anexe o seu currículo para se inscrever.");
+      const curriculoBase64 = await lerComoBase64(curriculo);
       return enviarInscricao({
         data: {
           vagaId: vaga.id,
           nome,
           dataNascimento,
+          telefone,
+          email,
+          endereco,
+          bairro,
+          cidade,
+          cep,
+          softSkills,
+          hardSkills,
           motivacao,
           experienciaNaArea: possuiExperiencia === true,
           tempoExperiencia,
@@ -117,7 +134,7 @@ function InscricaoPage() {
           autorizaArmazenamento,
           consentimento: true,
           foto: { tipo: foto.type, base64: fotoBase64 },
-          curriculo: curriculo && curriculoBase64 ? { tipo: tipoDoCurriculo(curriculo), base64: curriculoBase64 } : null,
+          curriculo: { tipo: tipoDoCurriculo(curriculo), base64: curriculoBase64 },
         },
       });
     },
@@ -163,6 +180,11 @@ function InscricaoPage() {
     if (!foto) {
       setErroFoto("A foto é obrigatória.");
       toast.error("Envie a sua foto para se inscrever.");
+      return;
+    }
+    if (!curriculo) {
+      setErroCurriculo("O currículo é obrigatório.");
+      toast.error("Anexe o seu currículo para se inscrever.");
       return;
     }
     if (possuiExperiencia === null) {
@@ -257,14 +279,14 @@ function InscricaoPage() {
           <form onSubmit={enviar} className="grid gap-6">
             <h2 className="font-display text-xl font-semibold">Área do Candidato</h2>
 
-            <div className="flex items-start gap-6">
-              <div className="grid shrink-0 justify-items-center gap-1.5">
+            <div className="flex items-stretch gap-6">
+              <div className="flex w-[156px] shrink-0 flex-col items-center gap-1.5">
                 <span className="text-sm font-medium">Foto <span className="text-red-600">*</span></span>
-                <label htmlFor="foto" className="grid size-[120px] cursor-pointer place-items-center overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-slate-100 transition hover:border-blue-600">
+                <label htmlFor="foto" className="grid min-h-[156px] w-full flex-1 cursor-pointer place-items-center overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-slate-100 transition hover:border-blue-600">
                   {fotoPreview ? (
                     <img src={fotoPreview} alt="Pré-visualização da sua foto" className="size-full object-cover" />
                   ) : (
-                    <Camera className="size-8 text-slate-400" aria-hidden />
+                    <Camera className="size-10 text-slate-400" aria-hidden />
                   )}
                 </label>
                 <input id="foto" type="file" accept="image/jpeg,.jpg" className="sr-only" onChange={(evento) => escolherFoto(evento.target.files?.[0])} />
@@ -281,7 +303,37 @@ function InscricaoPage() {
                   <input required type="date" min="1900-01-01" max={hoje} value={dataNascimento} onChange={(evento) => setDataNascimento(evento.target.value)} className={CAMPO} />
                 </label>
                 <label className="grid gap-1.5 text-sm font-medium">
-                  <span>Por que você está se candidatando à vaga de {vaga.titulo}? <span className="text-red-600">*</span></span>
+                  <span>Telefone para Contato <span className="text-red-600">*</span></span>
+                  <input required type="tel" inputMode="tel" value={telefone} onChange={(evento) => setTelefone(evento.target.value)} maxLength={20} placeholder="(00) 00000-0000" autoComplete="tel" className={CAMPO} />
+                </label>
+              </div>
+            </div>
+
+            <div className="grid gap-4">
+                <label className="grid gap-1.5 text-sm font-medium">
+                  <span>E-mail <span className="text-red-600">*</span></span>
+                  <input required type="email" value={email} onChange={(evento) => setEmail(evento.target.value)} maxLength={254} autoComplete="email" className={CAMPO} />
+                </label>
+                <label className="grid gap-1.5 text-sm font-medium">
+                  <span>Endereço <span className="text-red-600">*</span></span>
+                  <input required value={endereco} onChange={(evento) => setEndereco(evento.target.value)} maxLength={300} placeholder="Rua e número" autoComplete="street-address" className={CAMPO} />
+                </label>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <label className="grid gap-1.5 text-sm font-medium">
+                    <span>Bairro <span className="text-red-600">*</span></span>
+                    <input required value={bairro} onChange={(evento) => setBairro(evento.target.value)} maxLength={100} className={CAMPO} />
+                  </label>
+                  <label className="grid gap-1.5 text-sm font-medium">
+                    <span>Cidade <span className="text-red-600">*</span></span>
+                    <input required value={cidade} onChange={(evento) => setCidade(evento.target.value)} maxLength={100} autoComplete="address-level2" className={CAMPO} />
+                  </label>
+                  <label className="grid gap-1.5 text-sm font-medium">
+                    <span>CEP <span className="text-red-600">*</span></span>
+                    <input required inputMode="numeric" value={cep} onChange={(evento) => setCep(evento.target.value)} maxLength={9} placeholder="00000-000" autoComplete="postal-code" className={CAMPO} />
+                  </label>
+                </div>
+                <label className="grid gap-1.5 text-sm font-medium">
+                  <span>Objetivo Profissional <span className="text-red-600">*</span></span>
                   <textarea required rows={5} maxLength={10000} value={motivacao} onChange={(evento) => setMotivacao(evento.target.value)} className={`${CAMPO} h-auto min-h-28 py-2`} />
                   <span className="flex justify-between text-xs font-normal text-slate-500">
                     <span>Aceita até 10.000 caracteres.</span>
@@ -327,11 +379,22 @@ function InscricaoPage() {
                   <span className="flex justify-end text-xs font-normal text-slate-500">{descricaoExperiencia.length}/10.000</span>
                 </label>
                 ) : null}
-              </div>
+
+                <label className="grid gap-1.5 text-sm font-medium">
+                  <span>Soft Skills <span className="text-red-600">*</span></span>
+                  <textarea required rows={3} maxLength={2000} value={softSkills} onChange={(evento) => setSoftSkills(evento.target.value)} placeholder="Separe por vírgulas ou linhas" className={`${CAMPO} h-auto min-h-20 py-2`} />
+                  <span className="flex justify-end text-xs font-normal text-slate-500">{softSkills.length}/2.000</span>
+                </label>
+
+                <label className="grid gap-1.5 text-sm font-medium">
+                  <span>Hard Skills <span className="text-red-600">*</span></span>
+                  <textarea required rows={3} maxLength={2000} value={hardSkills} onChange={(evento) => setHardSkills(evento.target.value)} placeholder="Separe por vírgulas ou linhas" className={`${CAMPO} h-auto min-h-20 py-2`} />
+                  <span className="flex justify-end text-xs font-normal text-slate-500">{hardSkills.length}/2.000</span>
+                </label>
             </div>
 
             <div className="grid gap-2">
-              <span className="text-sm font-medium">Anexar Currículo <span className="text-xs font-normal text-slate-500">(opcional)</span></span>
+              <span className="text-sm font-medium">Anexar Currículo <span className="text-red-600">*</span></span>
               <label htmlFor="curriculo" className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-slate-300 px-4 py-3 text-sm transition hover:border-blue-600">
                 <Paperclip className="size-4 shrink-0 text-slate-500" aria-hidden />
                 <span className="min-w-0 truncate">{curriculo ? curriculo.name : "PDF, DOC ou DOCX, até 5 MB"}</span>
