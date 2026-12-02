@@ -160,12 +160,15 @@ function CardConstancia() {
   );
 }
 
-export function IndicadoresPainel() {
+export function IndicadoresPainel({ acoes }: { acoes?: ReactNode }) {
   return (
     <section aria-labelledby={TITULO_ATIVIDADES} className="mt-10">
-      <h2 id={TITULO_ATIVIDADES} className="font-display text-xl font-semibold text-muted-foreground">
-        Acompanhe suas atividades!
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 id={TITULO_ATIVIDADES} className="font-display text-xl font-semibold text-muted-foreground">
+          Acompanhe suas atividades!
+        </h2>
+        {acoes}
+      </div>
 
       <div className="mt-4">
         <HeroCard>

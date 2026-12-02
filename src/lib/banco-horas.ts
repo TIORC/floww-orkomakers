@@ -77,14 +77,24 @@ export function normalizarNome(nome: string) {
     .toUpperCase();
 }
 
-// Completa o departamento dos espelhos que vieram sem ele, usando o do cadastro de colaboradores (casando pelo nome).
-export function completarDepartamentos(
+// Dados do cadastro de colaboradores usados no banco de horas.
+export type DadosCadastro = { departamento: string; cargo: string };
+
+// Cargo e departamento do cadastro de colaboradores (casando pelo nome) valem mais que os gravados no espelho, que são
+// só uma cópia da planilha e ficam desatualizados. Sem correspondência (ou campo vazio no cadastro), fica o do espelho.
+export function completarComCadastro(
   espelhos: EspelhoSalvo[],
-  cadastro: Map<string, string>,
+  cadastro: Map<string, DadosCadastro>,
 ): EspelhoSalvo[] {
-  return espelhos.map((e) =>
-    e.departamento ? e : { ...e, departamento: cadastro.get(normalizarNome(e.funcionario)) ?? "" },
-  );
+  return espelhos.map((e) => {
+    const doCadastro = cadastro.get(normalizarNome(e.funcionario));
+    if (!doCadastro) return e;
+    return {
+      ...e,
+      departamento: doCadastro.departamento || e.departamento,
+      cargo: doCadastro.cargo || e.cargo,
+    };
+  });
 }
 
 // Encadeia os saldos: o saldo anterior de um período é o banco de horas do período anterior do mesmo colaborador,
@@ -231,13 +241,14 @@ export async function abrirNovosPeriodos(espelhos: EspelhoSalvo[], hoje: string)
 
 const TAMANHO_PAGINA_CADASTRO = 1000;
 
-// Departamento de cada colaborador do cadastro, pelo nome completo e pelo nome. Se falhar, a tela segue sem o complemento.
-async function departamentosDoCadastro(): Promise<Map<string, string>> {
-  const porNome = new Map<string, string>();
+// Cargo e departamento de cada colaborador do cadastro, pelo nome completo e pelo nome. O cargo é o mesmo que o Cadastro e
+// Desligamento mostra (cargo visível, ou o cargo). Se falhar, a tela segue com os dados do espelho.
+async function dadosDoCadastro(): Promise<Map<string, DadosCadastro>> {
+  const porNome = new Map<string, DadosCadastro>();
   for (let inicio = 0; ; inicio += TAMANHO_PAGINA_CADASTRO) {
     const { data, error } = await db
       .from("colaboradores_importados")
-      .select("nome, nome_completo, departamento")
+      .select("nome, nome_completo, departamento, cargo, cargo_visivel")
       .order("id", { ascending: true })
       .range(inicio, inicio + TAMANHO_PAGINA_CADASTRO - 1);
     if (error) throw error;
@@ -245,12 +256,16 @@ async function departamentosDoCadastro(): Promise<Map<string, string>> {
       nome: string | null;
       nome_completo: string | null;
       departamento: string | null;
+      cargo: string | null;
+      cargo_visivel: string | null;
     }[];
     for (const c of lote) {
-      const departamento = limparDepartamento(c.departamento ?? "");
-      if (!departamento) continue;
-      for (const nome of [c.nome_completo, c.nome])
-        if (nome) porNome.set(normalizarNome(nome), departamento);
+      const dados: DadosCadastro = {
+        departamento: limparDepartamento(c.departamento ?? ""),
+        cargo: (c.cargo_visivel || c.cargo || "").trim(),
+      };
+      if (!dados.departamento && !dados.cargo) continue;
+      for (const nome of [c.nome_completo, c.nome]) if (nome) porNome.set(normalizarNome(nome), dados);
     }
     if (lote.length < TAMANHO_PAGINA_CADASTRO) return porNome;
   }
@@ -282,9 +297,8 @@ export async function carregarEspelhos(): Promise<EspelhoSalvo[]> {
     observacao: e.observacao,
   }));
 
-  if (espelhos.every((e) => e.departamento)) return espelhos;
   try {
-    return completarDepartamentos(espelhos, await departamentosDoCadastro());
+    return completarComCadastro(espelhos, await dadosDoCadastro());
   } catch {
     return espelhos;
   }

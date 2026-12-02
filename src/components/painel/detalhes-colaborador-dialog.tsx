@@ -76,6 +76,9 @@ const CAMPOS_LEITURA: { coluna: string; rotulo: string }[] = [
   { coluna: "ultimo_dia_trabalhado", rotulo: "Último dia trabalhado" },
 ];
 
+// Campos que o modo resumido esconde: documentos e dados pessoais.
+const CAMPOS_SENSIVEIS = new Set(["cpf", "matricula", "data_nascimento", "etnia", "sexo", "genero"]);
+
 // Data e hora atuais no formato do campo datetime-local (AAAA-MM-DDTHH:MM), usado como mínimo.
 function horaLocalAtual() {
   const agora = new Date();
@@ -125,11 +128,14 @@ export function DetalhesColaboradorDialog({
   identificador,
   podeGerenciar,
   podeDesligar,
+  resumido = false,
   onFechar,
 }: {
   identificador: IdentificadorColaborador | null;
   podeGerenciar: boolean;
   podeDesligar: boolean;
+  // Perfil para consulta (ex.: gestor vendo o time): sem dados pessoais sensíveis e sem a aba Permissões.
+  resumido?: boolean;
   onFechar: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -474,7 +480,7 @@ export function DetalhesColaboradorDialog({
             </p>
 
             <div role="tablist" aria-label="Seções" className="mt-5 flex justify-center gap-2">
-              {ABAS_DETALHES.map(({ valor, rotulo }) => (
+              {ABAS_DETALHES.filter(({ valor }) => !resumido || valor === "informacoes").map(({ valor, rotulo }) => (
                 <button
                   key={valor}
                   type="button"
@@ -551,7 +557,7 @@ export function DetalhesColaboradorDialog({
 
               {aba === "informacoes" && (!editando ? (
                 <dl className="grid content-start gap-4 sm:grid-cols-2">
-                  {CAMPOS_LEITURA.map(({ coluna, rotulo }) => (
+                  {CAMPOS_LEITURA.filter(({ coluna }) => !resumido || !CAMPOS_SENSIVEIS.has(coluna)).map(({ coluna, rotulo }) => (
                     <div key={coluna} className="min-w-0">
                       <dt className="text-xs font-semibold uppercase tracking-wide text-panel-label">
                         {rotulo}
@@ -707,7 +713,7 @@ export function DetalhesColaboradorDialog({
 
               <SeletorPapeis
                 nivelAtual={nivelAtual}
-                desabilitado={!podeAlterarPapeis(usuarioLogado) || salvandoNivel}
+                desabilitado={resumido || !podeAlterarPapeis(usuarioLogado) || salvandoNivel}
                 onAlterar={alterarNivel}
                 ouvidor={Boolean(registro["ouvidor"])}
                 podeTransferirOuvidor={podeTransferirOuvidor(usuarioLogado)}

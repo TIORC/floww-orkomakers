@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 import {
-  completarDepartamentos,
+  completarComCadastro,
   encadearSaldos,
   maisRecentesSemSobreposicao,
   normalizarNome,
@@ -30,24 +30,40 @@ const espelho = (funcionario: string, departamento = ""): EspelhoSalvo => ({
   observacao: "",
 });
 
-describe("completarDepartamentos", () => {
-  const cadastro = new Map([[normalizarNome("Eduarda Vitória dos Santos de Jesus"), "Fiscal"]]);
+describe("completarComCadastro", () => {
+  const cadastro = new Map([
+    [normalizarNome("Eduarda Vitória dos Santos de Jesus"), { departamento: "Fiscal", cargo: "Analista Fiscal" }],
+    [normalizarNome("Sem Cargo"), { departamento: "TI", cargo: "" }],
+  ]);
 
   it("preenche pelo cadastro ignorando acento, maiúsculas e espaços", () => {
-    const [e] = completarDepartamentos([espelho("EDUARDA VITORIA  DOS SANTOS DE JESUS")], cadastro);
+    const [e] = completarComCadastro([espelho("EDUARDA VITORIA  DOS SANTOS DE JESUS")], cadastro);
     expect(e?.departamento).toBe("Fiscal");
+    expect(e?.cargo).toBe("Analista Fiscal");
   });
 
-  it("mantém o departamento que já veio do arquivo", () => {
-    const [e] = completarDepartamentos(
-      [espelho("EDUARDA VITORIA DOS SANTOS DE JESUS", "TI")],
+  it("cargo e departamento do cadastro valem mais que os do arquivo", () => {
+    const [e] = completarComCadastro(
+      [{ ...espelho("EDUARDA VITORIA DOS SANTOS DE JESUS", "Social Media"), cargo: "Social Media Jr" }],
       cadastro,
     );
+    expect(e?.departamento).toBe("Fiscal");
+    expect(e?.cargo).toBe("Analista Fiscal");
+  });
+
+  it("mantém o do arquivo quando ninguém no cadastro tem esse nome", () => {
+    const [e] = completarComCadastro([espelho("FULANO DE TAL", "TI")], cadastro);
     expect(e?.departamento).toBe("TI");
   });
 
-  it("deixa vazio quando ninguém no cadastro tem esse nome", () => {
-    const [e] = completarDepartamentos([espelho("FULANO DE TAL")], cadastro);
+  it("mantém o cargo do arquivo quando o cadastro está sem cargo", () => {
+    const [e] = completarComCadastro([{ ...espelho("SEM CARGO"), cargo: "Auxiliar" }], cadastro);
+    expect(e?.departamento).toBe("TI");
+    expect(e?.cargo).toBe("Auxiliar");
+  });
+
+  it("deixa vazio quando não há nome no cadastro nem departamento no arquivo", () => {
+    const [e] = completarComCadastro([espelho("FULANO DE TAL")], cadastro);
     expect(e?.departamento).toBe("");
   });
 });

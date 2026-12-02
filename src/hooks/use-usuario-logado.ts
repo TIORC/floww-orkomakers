@@ -251,3 +251,14 @@ export function useUsuarioLogado() {
     },
   });
 }
+
+// Visão Gestor da tela inicial: Gestores, Administradores, Desenvolvedor do Sistema e conta master.
+export function podeVerVisaoGestor(usuario: UsuarioLogado | null | undefined) {
+  if (!usuario) return false;
+  return (
+    usuario.acessoMaster ||
+    usuario.nivelAcesso === "gestor" ||
+    usuario.nivelAcesso === "administrador" ||
+    usuario.nivelAcesso === "desenvolvedor"
+  );
+}

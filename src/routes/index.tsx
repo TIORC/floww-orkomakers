@@ -12,11 +12,14 @@ import { RankingMoedas } from "@/components/painel/ranking-moedas";
 import { FlowwShop } from "@/components/painel/floww-shop";
 import { CarregarMidiaDialog } from "@/components/painel/carregar-midia-dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { podeGerenciarBanners, useUsuarioLogado } from "@/hooks/use-usuario-logado";
+import { AlternadorVisao, type VisaoPainel } from "@/components/painel/alternador-visao";
+import { VisaoGestor } from "@/components/painel/visao-gestor";
+import { podeGerenciarBanners, podeVerVisaoGestor, useUsuarioLogado } from "@/hooks/use-usuario-logado";
 
 // A tipagem gerada do banco ainda não inclui home_banners.
 const db = supabase as unknown as SupabaseClient;
 
+const CHAVE_VISAO = "floww:visao-painel:v1";
 const CHAVE_BOAS_VINDAS = "floww:boas-vindas:v1";
 // Desativado por enquanto: troque para true para voltar a mostrar a Flafy.
 const MOSTRAR_BOAS_VINDAS = false;
@@ -36,8 +39,8 @@ export const Route = createFileRoute("/")({
 });
 
 // Tamanho base do banner (proporção original da imagem). Largura é limitada ao espaço disponível.
-const BANNER_WIDTH = 1488;
-const BANNER_HEIGHT = 344;
+const BANNER_WIDTH = 2888;
+const BANNER_HEIGHT = 656;
 
 const logos: { src: string; alt: string; altura?: string }[] = [
   { src: "/images/logo-academy.png", alt: "Academy" },
@@ -52,8 +55,8 @@ const logoGroup = Array.from({ length: 4 }, () => logos).flat();
 
 // Banner de aniversariantes: primeiro slide, sempre presente.
 const BANNER_ANIVERSARIANTES: SlideBanner = {
-  src: "/images/aniversariantes-novembro.png",
-  alt: "Aniversariantes do mês de novembro",
+  src: "/images/aniversariantes-dezembro.png",
+  alt: "Aniversariantes do mês de dezembro",
   largura: BANNER_WIDTH,
   altura: BANNER_HEIGHT,
 };
@@ -74,6 +77,24 @@ function Index() {
   // O botão "Carregar Mídia" só aparece depois de clicar na foto.
   const [botaoVisivel, setBotaoVisivel] = useState(false);
   const { data: usuario } = useUsuarioLogado();
+  const [visao, setVisao] = useState<VisaoPainel>(() => {
+    try {
+      return window.localStorage.getItem(CHAVE_VISAO) === "gestor" ? "gestor" : "colaborador";
+    } catch {
+      return "colaborador";
+    }
+  });
+  const escolherVisao = (nova: VisaoPainel) => {
+    setVisao(nova);
+    try {
+      window.localStorage.setItem(CHAVE_VISAO, nova);
+    } catch {
+      // storage bloqueado: a escolha vale só nesta sessão
+    }
+  };
+  const podeAlternar = podeVerVisaoGestor(usuario);
+  const visaoAtiva: VisaoPainel = podeAlternar ? visao : "colaborador";
+  const alternador = podeAlternar ? <AlternadorVisao visao={visaoAtiva} onChange={escolherVisao} /> : null;
   const { data: bannersEnviados = [] } = useQuery({
     queryKey: ["home-banners"],
     queryFn: listarBannersHome,
@@ -139,12 +160,18 @@ function Index() {
             ))}
           </div>
         </div>
-        <IndicadoresPainel />
-        <CheckinSentimento />
-        <div className="mt-8 grid w-full gap-8 lg:grid-cols-[minmax(0,800px)_minmax(0,1fr)] lg:items-start">
-          <RankingMoedas />
-          <FlowwShop />
-        </div>
+        {visaoAtiva === "gestor" ? (
+          <VisaoGestor acoes={alternador} />
+        ) : (
+          <>
+            <IndicadoresPainel acoes={alternador} />
+            <CheckinSentimento />
+            <div className="mt-8 grid w-full gap-8 lg:grid-cols-[minmax(0,800px)_minmax(0,1fr)] lg:items-start">
+              <RankingMoedas />
+              <FlowwShop />
+            </div>
+          </>
+        )}
       </main>
       <BoasVindasFlafy aberto={boasVindasAberto} onFechar={() => setBoasVindasAberto(false)} />
       <CarregarMidiaDialog aberto={carregarAberto} onFechar={() => setCarregarAberto(false)} />
