@@ -209,7 +209,11 @@ function CargosSalariosPage() {
     try {
       await salvarCargo(
         cargoEmEdicao?.id ?? null,
-        { nome: formulario.nome.trim(), cbo: formulario.cbo.trim(), setor: formulario.setor },
+        {
+          nome: formulario.nome.trim(),
+          cbo: formulario.cbo.trim(),
+          setor: formulario.setor
+        },
         resultado,
       );
       await queryClient.invalidateQueries({ queryKey: ["cargos"] });

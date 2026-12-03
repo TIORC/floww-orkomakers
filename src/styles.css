@@ -257,3 +257,28 @@
   }
 }
 
+
+/* Impressão do documento "Descrição de Cargos": só a folha sai no papel. */
+.somente-impressao {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body > *:not(.somente-impressao) {
+    display: none !important;
+  }
+
+  .somente-impressao {
+    display: block;
+  }
+
+  .somente-impressao * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

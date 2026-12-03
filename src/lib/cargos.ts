@@ -13,13 +13,94 @@ export type Senioridade = {
   faixaMaxima: number;
 };
 
+// Campos do documento "Descrição de Cargos". Listas são um item por linha.
+// Linha extra da folha: título na célula da esquerda e conteúdo em uma ou duas colunas (ex.: Formação · Mínimo | Desejável).
+export type CampoExtra = {
+  titulo: string;
+  duasColunas: boolean;
+  rotulo1: string;
+  conteudo: string;
+  rotulo2: string;
+  conteudo2: string;
+};
+
+export const EXTRA_VAZIO: CampoExtra = {
+  titulo: "",
+  duasColunas: false,
+  rotulo1: "",
+  conteudo: "",
+  rotulo2: "",
+  conteudo2: "",
+};
+
+export type DescritivoDetalhes = {
+  carreira: string;
+  area: string;
+  departamento: string;
+  subordinacao: string;
+  supervisao: string;
+  missao: string;
+  responsabilidades: string;
+  vivencia: string;
+  desenvolvimentoInterno: string;
+  observaveisSelecao: string;
+  observaveisInternamente: string;
+  revisao: string;
+  // Campos adicionais criados pelo usuário; aparecem na folha depois das responsabilidades.
+  extras: CampoExtra[];
+};
+
+export type ChaveTexto = Exclude<keyof DescritivoDetalhes, "extras">;
+
+export const DESCRITIVO_VAZIO: DescritivoDetalhes = {
+  carreira: "",
+  area: "",
+  departamento: "",
+  subordinacao: "",
+  supervisao: "",
+  missao: "",
+  responsabilidades: "",
+  vivencia: "",
+  desenvolvimentoInterno: "",
+  observaveisSelecao: "",
+  observaveisInternamente: "",
+  revisao: "",
+  extras: [],
+};
+
 export type Cargo = {
   id: string;
   nome: string;
   cbo: string;
   setor: string;
+  descritivo: string;
+  descritivoDetalhes: DescritivoDetalhes;
   senioridades: Senioridade[];
 };
+
+function lerDetalhes(bruto: unknown, missaoPadrao: string): DescritivoDetalhes {
+  const obj = bruto && typeof bruto === "object" ? (bruto as Record<string, unknown>) : {};
+  const detalhes = { ...DESCRITIVO_VAZIO };
+  for (const chave of Object.keys(detalhes) as (keyof DescritivoDetalhes)[]) {
+    if (chave === "extras") continue;
+    if (typeof obj[chave] === "string") detalhes[chave] = obj[chave] as string;
+  }
+  detalhes.extras = Array.isArray(obj["extras"])
+    ? (obj["extras"] as unknown[])
+        .filter((e): e is Record<string, unknown> => !!e && typeof e === "object")
+        .map((e) => ({
+          titulo: String(e["titulo"] ?? ""),
+          duasColunas: e["duasColunas"] === true,
+          rotulo1: String(e["rotulo1"] ?? ""),
+          conteudo: String(e["conteudo"] ?? ""),
+          rotulo2: String(e["rotulo2"] ?? ""),
+          conteudo2: String(e["conteudo2"] ?? ""),
+        }))
+    : [];
+  // Cargos com descritivo antigo (texto livre) mostram esse texto como missão.
+  if (!detalhes.missao) detalhes.missao = missaoPadrao;
+  return detalhes;
+}
 
 export type DadosCargo = {
   nome: string;
@@ -33,7 +114,7 @@ export type DadosSenioridade = Omit<Senioridade, "id">;
 export async function listarCargos(): Promise<Cargo[]> {
   const { data, error } = await db
     .from("cargos")
-    .select("id, nome, cbo, setor, cargo_senioridades(id, nivel, faixa_minima, salario_base, faixa_maxima, ordem)")
+    .select("id, nome, cbo, setor, descritivo, descritivo_detalhes, cargo_senioridades(id, nivel, faixa_minima, salario_base, faixa_maxima, ordem)")
     .order("nome", { ascending: true });
   if (error) throw error;
 
@@ -44,6 +125,8 @@ export async function listarCargos(): Promise<Cargo[]> {
       nome: String(item["nome"] ?? ""),
       cbo: String(item["cbo"] ?? ""),
       setor: String(item["setor"] ?? ""),
+      descritivo: String(item["descritivo"] ?? ""),
+      descritivoDetalhes: lerDetalhes(item["descritivo_detalhes"], String(item["descritivo"] ?? "")),
       senioridades: [...senioridades]
         .sort((a, b) => Number(a["ordem"] ?? 0) - Number(b["ordem"] ?? 0))
         .map((senioridade) => ({
@@ -60,7 +143,12 @@ export async function listarCargos(): Promise<Cargo[]> {
 // Cria ou atualiza o cargo e substitui as senioridades dele pelas informadas.
 export async function salvarCargo(id: string | null, dados: DadosCargo, senioridades: DadosSenioridade[]) {
   let cargoId = id;
-  const registro = { nome: dados.nome, cbo: dados.cbo, setor: dados.setor, atualizado_em: new Date().toISOString() };
+  const registro = {
+    nome: dados.nome,
+    cbo: dados.cbo,
+    setor: dados.setor,
+    atualizado_em: new Date().toISOString(),
+  };
 
   if (cargoId) {
     const { error } = await db.from("cargos").update(registro).eq("id", cargoId);
@@ -99,4 +187,33 @@ export async function listarSetores(): Promise<string[]> {
   const { data, error } = await db.from("setores").select("nome").order("nome", { ascending: true });
   if (error) throw error;
   return (data ?? []).map((setor: { nome: string }) => setor.nome);
+}
+
+// Grava só o descritivo do cargo (tela Descritivo de Cargos). O cadastro de cargos e salários não mexe nele.
+// A missão também vai para a coluna "descritivo", usada na busca e na listagem.
+export async function salvarDescritivoCargo(id: string, detalhes: DescritivoDetalhes) {
+  const limpo = { ...detalhes };
+  for (const chave of Object.keys(limpo) as (keyof DescritivoDetalhes)[]) {
+    if (chave !== "extras") limpo[chave] = limpo[chave].trim();
+  }
+  // Campo sem título e sem conteúdo é descartado.
+  limpo.extras = detalhes.extras
+    .map((e) => ({
+      titulo: e.titulo.trim(),
+      duasColunas: e.duasColunas,
+      rotulo1: e.rotulo1.trim(),
+      conteudo: e.conteudo.trim(),
+      rotulo2: e.duasColunas ? e.rotulo2.trim() : "",
+      conteudo2: e.duasColunas ? e.conteudo2.trim() : "",
+    }))
+    .filter((e) => e.titulo || e.conteudo || e.conteudo2);
+  const { error } = await db
+    .from("cargos")
+    .update({
+      descritivo: limpo.missao.slice(0, 2000),
+      descritivo_detalhes: limpo,
+      atualizado_em: new Date().toISOString(),
+    })
+    .eq("id", id);
+  if (error) throw error;
 }

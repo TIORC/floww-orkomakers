@@ -9,6 +9,7 @@ import {
   estaDesativado,
   estaDesligado,
 } from "@/lib/desligamento";
+import { limparDepartamento } from "@/lib/espelho-ponto";
 import { emailPermitido, MENSAGEM_DOMINIO_EMAIL } from "@/lib/dominios-email";
 
 // A tipagem gerada do banco ainda não inclui colaboradores_importados.
@@ -466,21 +467,31 @@ export async function posicaoNoRanking(nome: string): Promise<number | null> {
   return (count ?? 0) + 1;
 }
 
-// Gestores da base (valores distintos de Gestor Direto), com a foto de quem for gestor.
+// Gestores da base (valores distintos de Gestor Direto), com a foto e o setor de quem for gestor.
 export async function listarRankingGestores(): Promise<EntradaRanking[]> {
   const { gestores } = await listarOpcoesFiltro();
   const nomes = gestores.slice(0, TOP_RANKING);
   if (nomes.length === 0) return [];
   const { data, error } = await db
     .from("colaboradores_importados")
-    .select("nome, foto_url")
+    .select("nome, foto_url, departamento")
     .in("nome", nomes);
   if (error) throw error;
   const fotoPorNome = new Map<string, string>();
+  const setorPorNome = new Map<string, string>();
   (data ?? []).forEach((item: Record<string, string | null>) => {
-    if (item["nome"] && item["foto_url"]) fotoPorNome.set(item["nome"], item["foto_url"]);
+    const nome = item["nome"];
+    if (!nome) return;
+    if (item["foto_url"]) fotoPorNome.set(nome, item["foto_url"]);
+    // "Departamento Fiscal" vira "Fiscal".
+    const setor = limparDepartamento(item["departamento"] ?? "");
+    if (setor) setorPorNome.set(nome, setor);
   });
-  return nomes.map((nome) => ({ nome, subtitulo: "Gestor", fotoUrl: fotoPorNome.get(nome) ?? "" }));
+  return nomes.map((nome) => ({
+    nome,
+    subtitulo: setorPorNome.get(nome) ?? "Gestor",
+    fotoUrl: fotoPorNome.get(nome) ?? "",
+  }));
 }
 
 export function baixarModelo() {

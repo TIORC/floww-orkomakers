@@ -82,6 +82,11 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 // Páginas que funcionam sem sessão. A de definir senha precisa da sessão criada pelo link do e-mail.
 // A inscrição em vaga (/inscricao/<id>) é aberta a candidatos, que não têm login.
 const ROTAS_PUBLICAS = ["/login", "/definir-senha"];
+
+// Links de redefinição de senha e de primeiro acesso entregam a sessão no endereço (#...type=recovery). Se o Supabase
+// mandar para outra página (endereço não liberado na configuração de Auth), a pessoa entraria logada sem criar senha.
+const ehLinkDeDefinirSenha = (hash: string) => /[#&]type=(recovery|invite)(&|$)/.test(hash);
+
 const ehRotaPublica = (caminho: string) => ROTAS_PUBLICAS.includes(caminho) || caminho.startsWith("/inscricao/");
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -109,6 +114,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   // Sem sessão, qualquer página (inclusive o painel em "/") volta para o login, menos as rotas públicas.
   // Checado só no navegador: no servidor a sessão não está disponível.
   beforeLoad: async ({ location }) => {
+    if (
+      typeof window !== "undefined" &&
+      location.pathname !== "/definir-senha" &&
+      ehLinkDeDefinirSenha(window.location.hash)
+    ) {
+      // Envia para a tela de definir senha levando os dados do link, antes de qualquer outra coisa.
+      window.location.replace(`/definir-senha${window.location.search}${window.location.hash}`);
+      return;
+    }
     if (typeof window === "undefined" || ehRotaPublica(location.pathname)) return;
     const { data } = await supabase.auth.getSession();
     if (!data.session) throw redirect({ to: "/login", replace: true });
@@ -151,6 +165,10 @@ function RootComponent() {
     });
     const { data: sub } = supabase.auth.onAuthStateChange((evento, sessao) => {
       if (!sessao && evento === "SIGNED_OUT") navigate({ to: "/login", replace: true });
+      // Sessão criada por link de redefinição: a senha precisa ser definida antes de usar o sistema.
+      if (evento === "PASSWORD_RECOVERY" && window.location.pathname !== "/definir-senha") {
+        navigate({ to: "/definir-senha", replace: true });
+      }
     });
     return () => {
       ativo = false;

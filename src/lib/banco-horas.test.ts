@@ -32,8 +32,9 @@ const espelho = (funcionario: string, departamento = ""): EspelhoSalvo => ({
 
 describe("completarComCadastro", () => {
   const cadastro = new Map([
-    [normalizarNome("Eduarda Vitória dos Santos de Jesus"), { departamento: "Fiscal", cargo: "Analista Fiscal" }],
-    [normalizarNome("Sem Cargo"), { departamento: "TI", cargo: "" }],
+    [normalizarNome("Eduarda Vitória dos Santos de Jesus"), { departamento: "Fiscal", cargo: "Analista Fiscal", desligado: false }],
+    [normalizarNome("Sem Cargo"), { departamento: "TI", cargo: "", desligado: false }],
+    [normalizarNome("Ex Funcionario"), { departamento: "Fiscal", cargo: "Fiscal", desligado: true }],
   ]);
 
   it("preenche pelo cadastro ignorando acento, maiúsculas e espaços", () => {
@@ -60,6 +61,11 @@ describe("completarComCadastro", () => {
     const [e] = completarComCadastro([{ ...espelho("SEM CARGO"), cargo: "Auxiliar" }], cadastro);
     expect(e?.departamento).toBe("TI");
     expect(e?.cargo).toBe("Auxiliar");
+  });
+
+  it("tira do banco de horas quem foi desligado no cadastro", () => {
+    const lista = completarComCadastro([espelho("EX FUNCIONARIO"), espelho("FULANO DE TAL")], cadastro);
+    expect(lista.map((e) => e.funcionario)).toEqual(["FULANO DE TAL"]);
   });
 
   it("deixa vazio quando não há nome no cadastro nem departamento no arquivo", () => {

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
+import { estaDesligado } from "@/lib/desligamento";
 import { limparDepartamento, type EspelhoPonto } from "@/lib/espelho-ponto";
 
 // A tipagem gerada do banco ainda não inclui as tabelas do banco de horas.
@@ -78,7 +79,7 @@ export function normalizarNome(nome: string) {
 }
 
 // Dados do cadastro de colaboradores usados no banco de horas.
-export type DadosCadastro = { departamento: string; cargo: string };
+export type DadosCadastro = { departamento: string; cargo: string; desligado: boolean };
 
 // Cargo e departamento do cadastro de colaboradores (casando pelo nome) valem mais que os gravados no espelho, que são
 // só uma cópia da planilha e ficam desatualizados. Sem correspondência (ou campo vazio no cadastro), fica o do espelho.
@@ -86,15 +87,20 @@ export function completarComCadastro(
   espelhos: EspelhoSalvo[],
   cadastro: Map<string, DadosCadastro>,
 ): EspelhoSalvo[] {
-  return espelhos.map((e) => {
-    const doCadastro = cadastro.get(normalizarNome(e.funcionario));
-    if (!doCadastro) return e;
-    return {
-      ...e,
-      departamento: doCadastro.departamento || e.departamento,
-      cargo: doCadastro.cargo || e.cargo,
-    };
-  });
+  return (
+    espelhos
+      // Quem foi desligado não aparece no banco de horas, igual ao Cadastro e Desligamento. Quem não está no cadastro fica.
+      .filter((e) => !cadastro.get(normalizarNome(e.funcionario))?.desligado)
+      .map((e) => {
+        const doCadastro = cadastro.get(normalizarNome(e.funcionario));
+        if (!doCadastro) return e;
+        return {
+          ...e,
+          departamento: doCadastro.departamento || e.departamento,
+          cargo: doCadastro.cargo || e.cargo,
+        };
+      })
+  );
 }
 
 // Encadeia os saldos: o saldo anterior de um período é o banco de horas do período anterior do mesmo colaborador,
@@ -248,7 +254,9 @@ async function dadosDoCadastro(): Promise<Map<string, DadosCadastro>> {
   for (let inicio = 0; ; inicio += TAMANHO_PAGINA_CADASTRO) {
     const { data, error } = await db
       .from("colaboradores_importados")
-      .select("nome, nome_completo, departamento, cargo, cargo_visivel")
+      .select(
+        "nome, nome_completo, departamento, cargo, cargo_visivel, situacao, desligamento, ultimo_dia_trabalhado",
+      )
       .order("id", { ascending: true })
       .range(inicio, inicio + TAMANHO_PAGINA_CADASTRO - 1);
     if (error) throw error;
@@ -258,14 +266,18 @@ async function dadosDoCadastro(): Promise<Map<string, DadosCadastro>> {
       departamento: string | null;
       cargo: string | null;
       cargo_visivel: string | null;
+      situacao: string | null;
+      desligamento: string | null;
+      ultimo_dia_trabalhado: string | null;
     }[];
     for (const c of lote) {
       const dados: DadosCadastro = {
         departamento: limparDepartamento(c.departamento ?? ""),
         cargo: (c.cargo_visivel || c.cargo || "").trim(),
+        desligado: estaDesligado(c),
       };
-      if (!dados.departamento && !dados.cargo) continue;
-      for (const nome of [c.nome_completo, c.nome]) if (nome) porNome.set(normalizarNome(nome), dados);
+      for (const nome of [c.nome_completo, c.nome])
+        if (nome) porNome.set(normalizarNome(nome), dados);
     }
     if (lote.length < TAMANHO_PAGINA_CADASTRO) return porNome;
   }

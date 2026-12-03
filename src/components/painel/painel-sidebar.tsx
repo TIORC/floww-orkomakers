@@ -182,6 +182,7 @@ const SECOES_RH: Secao[] = [
     itens: [
       { label: "Setores", icon: Building2, to: "/setores" },
       { label: "Cargos & Salários", icon: BadgeDollarSign, to: "/cargos-salarios" },
+      { label: "Descritivo de Cargos", icon: ScrollText, to: "/descritivo-cargos" },
       { label: "Cadastros e Desligamentos", icon: UsersRound, to: "/cadastro-desligamento" },
     ],
   },
