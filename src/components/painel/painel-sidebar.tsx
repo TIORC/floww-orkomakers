@@ -6,6 +6,7 @@ import {
   podeVerLogsSistema,
   podeVerMenuRH,
   podeVerProgramacaoFerias,
+  podeVerVisaoGestor,
   useUsuarioLogado,
 } from "@/hooks/use-usuario-logado";
 import {
@@ -34,6 +35,7 @@ import {
   ShieldAlert,
   ShoppingBag,
   Smile,
+  Store,
   Sparkles,
   TrendingUp,
   UserMinus,
@@ -47,7 +49,7 @@ import {
 
 // `to` ausente = funcionalidade ainda não desenvolvida (aparece desabilitada).
 // `filhos` = submenu que abre ao lado do item.
-type ItemMenu = { label: string; icon: LucideIcon; to?: string; filhos?: ItemMenu[] };
+type ItemMenu = { label: string; icon: LucideIcon; to?: string; filhos?: ItemMenu[]; somenteGestao?: boolean };
 type Secao = { titulo: string; icone: LucideIcon; itens: ItemMenu[] };
 
 const SECOES_PRINCIPAIS: Secao[] = [
@@ -92,6 +94,8 @@ const SECOES_PRINCIPAIS: Secao[] = [
     itens: [
       { label: "Catálogo", icon: ShoppingBag, to: "/catalogo" },
       { label: "Histórico", icon: History, to: "/shop/historico" },
+      // Só Gestores, Administradores e Desenvolvedor do Sistema. Sem `to` até a tela existir.
+      { label: "Administração do Shop", icon: Store, somenteGestao: true },
     ],
   },
 ];
@@ -150,6 +154,7 @@ const SECOES_RH: Secao[] = [
       { label: "Super Pesquisa", icon: ClipboardList, to: "/super-pesquisa" },
       { label: "Pesquisa de Engajamento", icon: UsersRound, to: "/pesquisa-engajamento" },
       { label: "Pesquisa de Desligamento", icon: UserMinus, to: "/pesquisa-desligamento" },
+      { label: "Pesquisa DISC", icon: SearchCheck, to: "/disc" },
       {
         label: "Mapeamento de Riscos Psicossociais",
         icon: ShieldAlert,
@@ -163,7 +168,6 @@ const SECOES_RH: Secao[] = [
     itens: [
       { label: "Vagas", icon: BriefcaseBusiness, to: "/vagas" },
       { label: "Processos Seletivos", icon: UserSearch, to: "/processos-seletivos" },
-      { label: "DISC", icon: SearchCheck },
     ],
   },
   {
@@ -241,7 +245,8 @@ function ItemMenuView({ item }: { item: ItemMenu }) {
   );
 }
 
-function MenuSecao({ secao }: { secao: Secao }) {
+function MenuSecao({ secao, verGestao }: { secao: Secao; verGestao: boolean }) {
+  const itensVisiveis = secao.itens.filter((item) => !item.somenteGestao || verGestao);
   const Icone = secao.icone;
   const caminho = useLocation({ select: (local) => local.pathname });
   // A seção fica destacada quando a página atual é um dos seus itens
@@ -307,7 +312,7 @@ function MenuSecao({ secao }: { secao: Secao }) {
           style={{ top: posicao.top, left: posicao.left }}
         >
           <ul className="relative grid w-64 rounded-xl border border-panel-active bg-panel p-1.5 shadow-xl before:absolute before:-left-2 before:top-0 before:h-full before:w-2 before:content-['']">
-            {secao.itens.map((item) => (
+            {itensVisiveis.map((item) => (
               <li key={item.label}>
                 <ItemMenuView item={item} />
               </li>
@@ -324,6 +329,7 @@ export function PainelSidebar() {
   const inicioAtivo = caminho === "/";
   const { data: usuario } = useUsuarioLogado();
   const mostrarRH = podeVerMenuRH(usuario);
+  const verGestao = podeVerVisaoGestor(usuario);
   useRegistrarPresenca();
   // Abaixo de `lg` o menu vira uma gaveta: começa fechada e fecha ao trocar de página.
   const [aberto, setAberto] = useState(false);
@@ -376,7 +382,7 @@ export function PainelSidebar() {
               </Link>
             </li>
             {SECOES_PRINCIPAIS.map((secao) => (
-              <MenuSecao key={secao.titulo} secao={secao} />
+              <MenuSecao key={secao.titulo} secao={secao} verGestao={verGestao} />
             ))}
           </ul>
 
@@ -386,7 +392,7 @@ export function PainelSidebar() {
           </p>
           <ul className="mt-3 grid gap-1.5">
             {SECOES_ACADEMY.map((secao) => (
-              <MenuSecao key={secao.titulo} secao={secao} />
+              <MenuSecao key={secao.titulo} secao={secao} verGestao={verGestao} />
             ))}
           </ul>
 
@@ -397,7 +403,7 @@ export function PainelSidebar() {
               </p>
               <ul className="mt-3 grid gap-1.5">
                 {SECOES_RH.map((secao) => (
-                  <MenuSecao key={secao.titulo} secao={secao} />
+                  <MenuSecao key={secao.titulo} secao={secao} verGestao={verGestao} />
                 ))}
               </ul>
             </>
@@ -411,7 +417,7 @@ export function PainelSidebar() {
               (secao) =>
                 !TITULOS_SO_COM_ACESSO.includes(secao.titulo) || podeVerProgramacaoFerias(usuario),
             ).map((secao) => (
-              <MenuSecao key={secao.titulo} secao={secao} />
+              <MenuSecao key={secao.titulo} secao={secao} verGestao={verGestao} />
             ))}
           </ul>
 
@@ -422,7 +428,7 @@ export function PainelSidebar() {
               </p>
               <ul className="mt-3 grid gap-1.5">
                 {SECOES_DESENVOLVIMENTO.map((secao) => (
-                  <MenuSecao key={secao.titulo} secao={secao} />
+                  <MenuSecao key={secao.titulo} secao={secao} verGestao={verGestao} />
                 ))}
               </ul>
             </>

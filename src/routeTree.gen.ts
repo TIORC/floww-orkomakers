@@ -20,6 +20,7 @@ import { Route as ColaboradoresRouteImport } from './routes/colaboradores'
 import { Route as ComunicadosRouteImport } from './routes/comunicados'
 import { Route as DefinirSenhaRouteImport } from './routes/definir-senha'
 import { Route as DescritivoCargosRouteImport } from './routes/descritivo-cargos'
+import { Route as DiscRouteImport } from './routes/disc'
 import { Route as FeedbacksRouteImport } from './routes/feedbacks'
 import { Route as FeriadosRouteImport } from './routes/feriados'
 import { Route as GamificacaoRouteImport } from './routes/gamificacao'
@@ -101,6 +102,11 @@ const DefinirSenhaRoute = DefinirSenhaRouteImport.update({
 const DescritivoCargosRoute = DescritivoCargosRouteImport.update({
   id: '/descritivo-cargos',
   path: '/descritivo-cargos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DiscRoute = DiscRouteImport.update({
+  id: '/disc',
+  path: '/disc',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FeedbacksRoute = FeedbacksRouteImport.update({
@@ -253,6 +259,7 @@ export interface FileRoutesByFullPath {
   '/comunicados': typeof ComunicadosRoute
   '/definir-senha': typeof DefinirSenhaRoute
   '/descritivo-cargos': typeof DescritivoCargosRoute
+  '/disc': typeof DiscRoute
   '/feedbacks': typeof FeedbacksRoute
   '/feriados': typeof FeriadosRoute
   '/gamificacao': typeof GamificacaoRouteWithChildren
@@ -293,6 +300,7 @@ export interface FileRoutesByTo {
   '/comunicados': typeof ComunicadosRoute
   '/definir-senha': typeof DefinirSenhaRoute
   '/descritivo-cargos': typeof DescritivoCargosRoute
+  '/disc': typeof DiscRoute
   '/feedbacks': typeof FeedbacksRoute
   '/feriados': typeof FeriadosRoute
   '/gamificacao': typeof GamificacaoRouteWithChildren
@@ -334,6 +342,7 @@ export interface FileRoutesById {
   '/comunicados': typeof ComunicadosRoute
   '/definir-senha': typeof DefinirSenhaRoute
   '/descritivo-cargos': typeof DescritivoCargosRoute
+  '/disc': typeof DiscRoute
   '/feedbacks': typeof FeedbacksRoute
   '/feriados': typeof FeriadosRoute
   '/gamificacao': typeof GamificacaoRouteWithChildren
@@ -376,6 +385,7 @@ export interface FileRouteTypes {
     | '/comunicados'
     | '/definir-senha'
     | '/descritivo-cargos'
+    | '/disc'
     | '/feedbacks'
     | '/feriados'
     | '/gamificacao'
@@ -416,6 +426,7 @@ export interface FileRouteTypes {
     | '/comunicados'
     | '/definir-senha'
     | '/descritivo-cargos'
+    | '/disc'
     | '/feedbacks'
     | '/feriados'
     | '/gamificacao'
@@ -456,6 +467,7 @@ export interface FileRouteTypes {
     | '/comunicados'
     | '/definir-senha'
     | '/descritivo-cargos'
+    | '/disc'
     | '/feedbacks'
     | '/feriados'
     | '/gamificacao'
@@ -497,6 +509,7 @@ export interface RootRouteChildren {
   ComunicadosRoute: typeof ComunicadosRoute
   DefinirSenhaRoute: typeof DefinirSenhaRoute
   DescritivoCargosRoute: typeof DescritivoCargosRoute
+  DiscRoute: typeof DiscRoute
   FeedbacksRoute: typeof FeedbacksRoute
   FeriadosRoute: typeof FeriadosRoute
   GamificacaoRoute: typeof GamificacaoRouteWithChildren
@@ -601,6 +614,13 @@ declare module '@tanstack/react-router' {
       path: '/descritivo-cargos'
       fullPath: '/descritivo-cargos'
       preLoaderRoute: typeof DescritivoCargosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/disc': {
+      id: '/disc'
+      path: '/disc'
+      fullPath: '/disc'
+      preLoaderRoute: typeof DiscRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/feedbacks': {
@@ -832,6 +852,7 @@ const rootRouteChildren: RootRouteChildren = {
   ComunicadosRoute: ComunicadosRoute,
   DefinirSenhaRoute: DefinirSenhaRoute,
   DescritivoCargosRoute: DescritivoCargosRoute,
+  DiscRoute: DiscRoute,
   FeedbacksRoute: FeedbacksRoute,
   FeriadosRoute: FeriadosRoute,
   GamificacaoRoute: GamificacaoRouteWithChildren,

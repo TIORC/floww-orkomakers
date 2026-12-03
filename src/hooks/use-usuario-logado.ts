@@ -205,6 +205,17 @@ export function podeAnunciarPromocao(usuario: UsuarioLogado | null | undefined) 
   );
 }
 
+// Excluir o descritivo de um cargo: só Administradores e Desenvolvedor do Sistema (conta master incluída).
+// O banco confere o mesmo pelo papel protegido (seguranca_administracao) na edição de cargos.
+export function podeExcluirDescritivoCargo(usuario: UsuarioLogado | null | undefined) {
+  if (!usuario) return false;
+  return (
+    usuario.acessoMaster ||
+    usuario.nivelAcesso === "administrador" ||
+    usuario.nivelAcesso === "desenvolvedor"
+  );
+}
+
 // Quem pode alterar o papel de acesso das pessoas: Desenvolvedor do Sistema (conta mestre) ou Administrador.
 export function podeAlterarPapeis(usuario: UsuarioLogado | null | undefined) {
   if (!usuario) return false;

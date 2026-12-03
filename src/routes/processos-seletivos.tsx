@@ -16,6 +16,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { StatusToggle } from "@/components/processos-seletivos/status-toggle";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
+import { EmailCandidatoDialog, etapaTemEmail, type DadosEntrevistaEmail, type EtapaComEmail } from "@/components/processos-seletivos/email-candidato-dialog";
+import { enviarEmailCandidato } from "@/lib/emails.functions";
 import { gerarLinkAnexo } from "@/lib/inscricao.functions";
 
 export const Route = createFileRoute("/processos-seletivos")({ component: ProcessosPage });
@@ -252,6 +254,8 @@ function ProcessosPage() {
   const [dialogoAberto, setDialogoAberto] = useState(false);
   const [acompanhamento, setAcompanhamento] = useState<Record<string, Acompanhamento>>({});
   const [entrevistando, setEntrevistando] = useState<{ id: string; dados: Entrevista } | null>(null);
+  const [emailando, setEmailando] = useState<{ id: string; etapa: EtapaComEmail; entrevista?: DadosEntrevistaEmail | undefined } | null>(null);
+  const [enviandoEmail, setEnviandoEmail] = useState(false);
   const [reprovando, setReprovando] = useState<{ id: string; motivo: MotivoReprovacao | ""; justificativa: string } | null>(null);
 
   const vagasQuery = useQuery({ queryKey: ["processos-vagas"], queryFn: listarVagasProcessos });
@@ -323,7 +327,29 @@ function ProcessosPage() {
       setEntrevistando({ id, dados: acompanhamento[id]?.entrevista ?? ENTREVISTA_VAZIA });
       return;
     }
+    if (acompanhamento[id]?.etapa === etapa || (!acompanhamento[id] && etapa === "Novos")) return;
     atualizarAcompanhamento(id, { etapa, motivo: undefined, justificativa: undefined });
+    if (etapaTemEmail(etapa)) setEmailando({ id, etapa });
+  }
+
+  async function enviarEmail(assunto: string, mensagem: string) {
+    if (!emailando) return;
+    setEnviandoEmail(true);
+    try {
+      const { status } = await enviarEmailCandidato({ data: { candidaturaId: emailando.id, etapa: emailando.etapa, assunto, mensagem } });
+      if (status === "enviado") {
+        toast.success("E-mail enviado ao candidato.");
+        setEmailando(null);
+      } else if (status === "pulado") {
+        toast.error("O candidato não tem um e-mail válido cadastrado.");
+      } else {
+        toast.error("Não foi possível enviar o e-mail. Tente novamente.");
+      }
+    } catch (erro) {
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível enviar o e-mail.");
+    } finally {
+      setEnviandoEmail(false);
+    }
   }
 
   function confirmarEntrevista() {
@@ -331,12 +357,14 @@ function ProcessosPage() {
     const { dados } = entrevistando;
     if (!dados.local.trim() || !dados.data || !dados.horario) return;
     atualizarAcompanhamento(entrevistando.id, { etapa: "Entrevista", motivo: undefined, justificativa: undefined, entrevista: { ...dados, local: dados.local.trim(), levar: dados.levar.trim(), mensagem: dados.mensagem.trim() } });
+    setEmailando({ id: entrevistando.id, etapa: "Entrevista", entrevista: { ...dados, local: dados.local.trim(), levar: dados.levar.trim(), mensagem: dados.mensagem.trim() } });
     setEntrevistando(null);
   }
 
   function confirmarReprovacao() {
     if (!reprovando || !reprovando.motivo || !reprovando.justificativa.trim()) return;
     atualizarAcompanhamento(reprovando.id, { etapa: "Reprovado", motivo: reprovando.motivo, justificativa: reprovando.justificativa.trim() });
+    setEmailando({ id: reprovando.id, etapa: "Reprovado" });
     setReprovando(null);
   }
 
@@ -396,6 +424,11 @@ function ProcessosPage() {
       </div>
       <div className="mt-4 flex justify-end gap-3"><button type="button" onClick={() => setEntrevistando(null)} className="rounded-lg border border-panel-active px-4 py-2 text-sm font-semibold text-white transition hover:bg-panel-active">Cancelar</button><button type="button" onClick={confirmarEntrevista} disabled={!entrevistando.dados.local.trim() || !entrevistando.dados.data || !entrevistando.dados.horario} className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-slate-900 shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">Confirmar entrevista</button></div></div></div>}
     {reprovando && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="presentation"><div role="dialog" aria-modal="true" aria-labelledby="reprovacao-titulo" className="w-full max-w-md rounded-2xl border border-panel-active bg-panel p-6 shadow-2xl"><h2 id="reprovacao-titulo" className="font-display text-xl font-semibold text-white">Reprovar candidato</h2><p className="mt-1 text-sm text-white/80">Informe o motivo e por que a pessoa foi reprovada.</p><div className="mt-5 grid gap-4"><label className="grid gap-1.5 text-sm font-semibold text-white"><span>Motivo <span className="text-destructive">*</span></span><select value={reprovando.motivo} onChange={e => setReprovando({ ...reprovando, motivo: e.target.value as MotivoReprovacao })} className="h-10 w-full rounded-lg border border-panel-active bg-background px-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-brand"><option value="">Selecione um motivo</option>{MOTIVOS_REPROVACAO.map(m => <option key={m} value={m}>{m}</option>)}</select></label><label className="grid gap-1.5 text-sm font-semibold text-white"><span>Por que a pessoa foi reprovada? <span className="text-destructive">*</span></span><textarea rows={4} value={reprovando.justificativa} onChange={e => setReprovando({ ...reprovando, justificativa: e.target.value })} placeholder="Descreva o motivo com detalhes..." className="w-full rounded-lg border border-panel-active bg-background px-3 py-2 text-sm text-white outline-none placeholder:text-white/50 focus-visible:ring-2 focus-visible:ring-brand" /></label></div><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setReprovando(null)} className="rounded-lg border border-panel-active px-4 py-2 text-sm font-semibold text-white transition hover:bg-panel-active">Cancelar</button><button type="button" onClick={confirmarReprovacao} disabled={!reprovando.motivo || !reprovando.justificativa.trim()} className="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">Confirmar reprovação</button></div></div></div>}
+    {emailando && vagaSelecionada && (() => {
+      const candidato = pessoas.find(p => p.id === emailando.id);
+      if (!candidato) return null;
+      return <EmailCandidatoDialog key={`${emailando.id}:${emailando.etapa}`} etapa={emailando.etapa} candidatoNome={candidato.nome} candidatoEmail={candidato.email} cargo={vagaSelecionada.cargo} entrevista={emailando.entrevista} enviando={enviandoEmail} onEnviar={enviarEmail} onNaoEnviar={() => setEmailando(null)} />;
+    })()}
     <AbrirProcessoDialog open={dialogoAberto} onOpenChange={setDialogoAberto} onCriar={(novo) => abrirProcesso.mutate(novo)} />
   </main></div>;
 }

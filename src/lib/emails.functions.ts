@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -241,4 +242,41 @@ export const notificarHumorBaixo = createServerFn({ method: "POST" })
       html: layout("Atenção ao humor da sua equipe", `<p><strong>${escapar(nome)}</strong> registrou o humor <strong>${emocao}</strong> em ${checkin.data.split("-").reverse().join("/")}.</p><p>Que tal conversar com essa pessoa?</p>`),
     });
     return { email: status };
+  });
+
+export const ETAPAS_COM_EMAIL = ["Triagem", "Entrevista", "Proposta", "Reprovado"] as const;
+
+// Avisa o candidato de uma mudança de etapa, com o texto escrito/confirmado pelo RH.
+// O destinatário vem do banco (nunca do navegador) e só administradores (ou o Desenvolvedor do Sistema) enviam.
+export const enviarEmailCandidato = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        candidaturaId: z.string().uuid(),
+        etapa: z.enum(ETAPAS_COM_EMAIL),
+        assunto: z.string().trim().min(1).max(200),
+        mensagem: z.string().trim().min(1).max(5000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }): Promise<{ status: string }> => {
+    if (!(await podeGerenciarAcessos((context.claims as { email?: string }).email ?? ""))) {
+      throw new Error("Só o RH (administradores) pode enviar e-mails aos candidatos.");
+    }
+
+    // A tipagem gerada do banco ainda não inclui candidaturas.
+    const admin = (await getAdmin()) as unknown as SupabaseClient<any>;
+    const { data: candidato } = await admin.from("candidaturas").select("email").eq("id", data.candidaturaId).maybeSingle();
+    if (!candidato) throw new Error("Candidatura não encontrada.");
+
+    const status = await enviarERegistrar({
+      evento: "candidato_etapa",
+      // Cada envio é uma tentativa própria: o RH pode reenviar (ex.: entrevista remarcada).
+      referencia: `${data.candidaturaId}:${data.etapa}:${Date.now()}`,
+      destinatario: (candidato as { email: string | null }).email,
+      assunto: data.assunto,
+      html: layout("Atualização da sua candidatura", `<p>${escapar(data.mensagem).replace(/\n/g, "<br>")}</p>`),
+    });
+    return { status };
   });

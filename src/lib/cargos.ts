@@ -189,6 +189,26 @@ export async function listarSetores(): Promise<string[]> {
   return (data ?? []).map((setor: { nome: string }) => setor.nome);
 }
 
+// O cargo tem algum conteúdo de descritivo cadastrado?
+export function temDescritivo(cargo: Cargo) {
+  const d = cargo.descritivoDetalhes;
+  const campos = (Object.keys(d) as (keyof DescritivoDetalhes)[]).filter((k) => k !== "extras" && k !== "revisao");
+  return (
+    cargo.descritivo.trim() !== "" ||
+    d.extras.length > 0 ||
+    campos.some((k) => (d[k] as string).trim() !== "")
+  );
+}
+
+// Exclui o descritivo: limpa o texto e os campos do documento. O cargo e as senioridades continuam.
+export async function excluirDescritivoCargo(id: string) {
+  const { error } = await db
+    .from("cargos")
+    .update({ descritivo: "", descritivo_detalhes: {}, atualizado_em: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw error;
+}
+
 // Grava só o descritivo do cargo (tela Descritivo de Cargos). O cadastro de cargos e salários não mexe nele.
 // A missão também vai para a coluna "descritivo", usada na busca e na listagem.
 export async function salvarDescritivoCargo(id: string, detalhes: DescritivoDetalhes) {

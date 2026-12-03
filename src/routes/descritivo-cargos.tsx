@@ -7,7 +7,8 @@ import { toast } from "sonner";
 
 import { PainelSidebar } from "@/components/painel/painel-sidebar";
 import { DescricaoCargoPrevia, mesAnoAtual } from "@/components/cargos/descricao-cargo-previa";
-import { EXTRA_VAZIO, listarCargos, salvarDescritivoCargo, type CampoExtra, type Cargo, type ChaveTexto, type DescritivoDetalhes } from "@/lib/cargos";
+import { podeExcluirDescritivoCargo, useUsuarioLogado } from "@/hooks/use-usuario-logado";
+import { EXTRA_VAZIO, excluirDescritivoCargo, listarCargos, temDescritivo, salvarDescritivoCargo, type CampoExtra, type Cargo, type ChaveTexto, type DescritivoDetalhes } from "@/lib/cargos";
 
 export const Route = createFileRoute("/descritivo-cargos")({
   head: () => ({
@@ -26,6 +27,10 @@ function DescritivoCargosPage() {
   const [editando, setEditando] = useState<Cargo | null>(null);
   const [porPagina, setPorPagina] = useState<10 | 25>(10);
   const [pagina, setPagina] = useState(1);
+  const { data: usuario } = useUsuarioLogado();
+  const podeExcluir = podeExcluirDescritivoCargo(usuario);
+  const [excluindo, setExcluindo] = useState<Cargo | null>(null);
+  const [apagando, setApagando] = useState(false);
   const [visualizando, setVisualizando] = useState<Cargo | null>(null);
   const [detalhes, setDetalhes] = useState<DescritivoDetalhes | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -88,6 +93,22 @@ function DescritivoCargosPage() {
   function fechar() {
     setEditando(null);
     setDetalhes(null);
+  }
+
+  async function confirmarExclusao() {
+    if (!excluindo) return;
+    setApagando(true);
+    try {
+      await excluirDescritivoCargo(excluindo.id);
+      await queryClient.invalidateQueries({ queryKey: ["cargos"] });
+      toast.success("Descritivo excluído.");
+      setExcluindo(null);
+      setVisualizando(null);
+    } catch {
+      toast.error("Não foi possível excluir o descritivo.");
+    } finally {
+      setApagando(false);
+    }
   }
 
   async function salvar() {
@@ -179,6 +200,16 @@ function DescritivoCargosPage() {
                     >
                       <Pencil className="size-4" aria-hidden />
                     </button>
+                    {podeExcluir && temDescritivo(cargo) && (
+                      <button
+                        type="button"
+                        onClick={() => setExcluindo(cargo)}
+                        aria-label={`Excluir descritivo de ${cargo.nome}`}
+                        className="shrink-0 rounded-lg p-2 text-white/70 transition hover:bg-destructive/20 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </button>
+                    )}
                   </div>
                   <p className={`mt-3 whitespace-pre-line text-sm ${cargo.descritivo ? "text-white/85" : "text-white/50"}`}>
                     {cargo.descritivo || "Sem descritivo cadastrado."}
@@ -274,6 +305,16 @@ function DescritivoCargosPage() {
                         <Pencil className="size-4" aria-hidden />
                         Editar
                       </button>
+                      {podeExcluir && temDescritivo(visualizando) && (
+                        <button
+                          type="button"
+                          onClick={() => setExcluindo(visualizando)}
+                          className="flex items-center gap-2 rounded-lg border border-destructive/50 px-4 py-2 text-sm font-semibold text-destructive transition hover:bg-destructive/10"
+                        >
+                          <Trash2 className="size-4" aria-hidden />
+                          Excluir
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setVisualizando(null)}
@@ -291,6 +332,43 @@ function DescritivoCargosPage() {
             </>
           );
         })()}
+
+      {excluindo && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" role="presentation">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="excluir-titulo"
+            className="w-full max-w-md rounded-2xl border border-panel-active bg-panel p-5 shadow-2xl"
+          >
+            <h2 id="excluir-titulo" className="font-display text-lg font-semibold text-white">
+              Excluir descritivo?
+            </h2>
+            <p className="mt-2 text-sm text-white/80">
+              O descritivo de <strong>{excluindo.nome}</strong> será apagado. O cargo e as senioridades continuam cadastrados. Essa ação não
+              pode ser desfeita.
+            </p>
+            <div className="mt-4 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setExcluindo(null)}
+                disabled={apagando}
+                className="rounded-lg border border-panel-active px-4 py-2 text-sm font-semibold text-white transition hover:bg-panel-active disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmarExclusao}
+                disabled={apagando}
+                className="rounded-lg bg-destructive px-4 py-2 text-sm font-semibold text-white shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {apagando ? "Excluindo..." : "Excluir"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {editando && detalhes && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3" role="presentation">
