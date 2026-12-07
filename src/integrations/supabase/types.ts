@@ -470,6 +470,97 @@ export type Database = {
         }
         Relationships: []
       }
+      clientes: {
+        Row: {
+          area_responsavel: Database["public"]["Enums"]["area_tipo"]
+          ativo: boolean
+          created_at: string
+          gestor_carteira_id: string | null
+          id: string
+          nome: string
+          nps_medio: number | null
+          plano: Database["public"]["Enums"]["plano_tipo"]
+          ultimo_contato: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          area_responsavel: Database["public"]["Enums"]["area_tipo"]
+          ativo?: boolean
+          created_at?: string
+          gestor_carteira_id?: string | null
+          id?: string
+          nome: string
+          nps_medio?: number | null
+          plano?: Database["public"]["Enums"]["plano_tipo"]
+          ultimo_contato?: string | null
+          updated_at?: string
+        }
+        Update: {
+          area_responsavel?: Database["public"]["Enums"]["area_tipo"]
+          ativo?: boolean
+          created_at?: string
+          gestor_carteira_id?: string | null
+          id?: string
+          nome?: string
+          nps_medio?: number | null
+          plano?: Database["public"]["Enums"]["plano_tipo"]
+          ultimo_contato?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clientes_gestor_carteira_id_fkey"
+            columns: ["gestor_carteira_id"]
+            isOneToOne: false
+            referencedRelation: "colaboradores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      colaboradores: {
+        Row: {
+          area: Database["public"]["Enums"]["area_tipo"]
+          ativo: boolean
+          created_at: string
+          custo_total: number | null
+          encargos_percentual: number
+          funcao: string
+          id: string
+          meta_produtividade_mensal: number
+          nome: string
+          salario: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          area: Database["public"]["Enums"]["area_tipo"]
+          ativo?: boolean
+          created_at?: string
+          custo_total?: never
+          encargos_percentual?: number
+          funcao: string
+          id?: string
+          meta_produtividade_mensal?: number
+          nome: string
+          salario?: number
+          updated_at?: string
+        }
+        Update: {
+          area?: Database["public"]["Enums"]["area_tipo"]
+          ativo?: boolean
+          created_at?: string
+          custo_total?: never
+          encargos_percentual?: number
+          funcao?: string
+          id?: string
+          meta_produtividade_mensal?: number
+          nome?: string
+          salario?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       colaboradores_importados: {
         Row: {
           acesso_master: boolean
@@ -782,6 +873,49 @@ export type Database = {
         }
         Relationships: []
       }
+      financeiro_mensal: {
+        Row: {
+          created_at: string
+          custo_folha: number
+          despesas_fixas: number
+          id: string
+          lucro_operacional: number | null
+          mes: string
+          receita_consultoria: number
+          receita_contabil: number
+          receita_dp: number
+          receita_fiscal: number
+          receita_total: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          custo_folha?: number
+          despesas_fixas?: number
+          id?: string
+          lucro_operacional?: never
+          mes: string
+          receita_consultoria?: number
+          receita_contabil?: number
+          receita_dp?: number
+          receita_fiscal?: number
+          receita_total?: number
+        }
+        Update: {
+          created_at?: string
+          custo_folha?: number
+          despesas_fixas?: number
+          id?: string
+          lucro_operacional?: never
+          mes?: string
+          receita_consultoria?: number
+          receita_contabil?: number
+          receita_dp?: number
+          receita_fiscal?: number
+          receita_total?: number
+        }
+        Relationships: []
+      }
       historico_ranking_mensal: {
         Row: {
           ano: number
@@ -928,6 +1062,42 @@ export type Database = {
           tipo?: string
         }
         Relationships: []
+      }
+      nps_avaliacoes: {
+        Row: {
+          cliente_id: string
+          comentario: string | null
+          created_at: string
+          data_avaliacao: string
+          id: string
+          nota: number
+        }
+        ComputedFields: never
+        Insert: {
+          cliente_id: string
+          comentario?: string | null
+          created_at?: string
+          data_avaliacao?: string
+          id?: string
+          nota: number
+        }
+        Update: {
+          cliente_id?: string
+          comentario?: string | null
+          created_at?: string
+          data_avaliacao?: string
+          id?: string
+          nota?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nps_avaliacoes_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       ponto_batidas: {
         Row: {
@@ -1183,6 +1353,67 @@ export type Database = {
         }
         Relationships: []
       }
+      tarefas: {
+        Row: {
+          area: Database["public"]["Enums"]["area_tipo"]
+          cliente_id: string | null
+          colaborador_id: string | null
+          complexidade: Database["public"]["Enums"]["complexidade_tipo"]
+          created_at: string
+          data_inicio: string
+          id: string
+          prazo: string
+          status: Database["public"]["Enums"]["tarefa_status"]
+          tempo_gasto_minutos: number | null
+          tipo_tarefa: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          area: Database["public"]["Enums"]["area_tipo"]
+          cliente_id?: string | null
+          colaborador_id?: string | null
+          complexidade?: Database["public"]["Enums"]["complexidade_tipo"]
+          created_at?: string
+          data_inicio?: string
+          id?: string
+          prazo: string
+          status?: Database["public"]["Enums"]["tarefa_status"]
+          tempo_gasto_minutos?: number | null
+          tipo_tarefa: string
+          updated_at?: string
+        }
+        Update: {
+          area?: Database["public"]["Enums"]["area_tipo"]
+          cliente_id?: string | null
+          colaborador_id?: string | null
+          complexidade?: Database["public"]["Enums"]["complexidade_tipo"]
+          created_at?: string
+          data_inicio?: string
+          id?: string
+          prazo?: string
+          status?: Database["public"]["Enums"]["tarefa_status"]
+          tempo_gasto_minutos?: number | null
+          tipo_tarefa?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tarefas_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tarefas_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "colaboradores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           colaborador_id: string
@@ -1426,7 +1657,16 @@ export type Database = {
       zerar_mes_banco_de_horas: { Args: { p_mes: string }; Returns: number }
     }
     Enums: {
-      [_ in never]: never
+      area_tipo:
+        | "fiscal"
+        | "contabil"
+        | "dp"
+        | "relacionamento"
+        | "administrativo"
+        | "ti"
+      complexidade_tipo: "baixa" | "media" | "alta"
+      plano_tipo: "basic" | "pro" | "plus" | "consultivo"
+      tarefa_status: "aberta" | "em_andamento" | "concluida" | "atrasada"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1553,6 +1793,18 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      area_tipo: [
+        "fiscal",
+        "contabil",
+        "dp",
+        "relacionamento",
+        "administrativo",
+        "ti",
+      ],
+      complexidade_tipo: ["baixa", "media", "alta"],
+      plano_tipo: ["basic", "pro", "plus", "consultivo"],
+      tarefa_status: ["aberta", "em_andamento", "concluida", "atrasada"],
+    },
   },
 } as const
