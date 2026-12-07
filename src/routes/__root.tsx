@@ -81,7 +81,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 // Páginas que funcionam sem sessão. A de definir senha precisa da sessão criada pelo link do e-mail.
 // A inscrição em vaga (/inscricao/<id>) é aberta a candidatos, que não têm login.
-const ROTAS_PUBLICAS = ["/login", "/definir-senha"];
+// /sso recebe quem vem do Radar 360 ainda sem sessão.
+const ROTAS_PUBLICAS = ["/login", "/definir-senha", "/sso"];
 
 // Links de redefinição de senha e de primeiro acesso entregam a sessão no endereço (#...type=recovery). Se o Supabase
 // mandar para outra página (endereço não liberado na configuração de Auth), a pessoa entraria logada sem criar senha.

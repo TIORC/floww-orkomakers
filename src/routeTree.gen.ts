@@ -41,6 +41,7 @@ import { Route as ReconhecimentosRouteImport } from './routes/reconhecimentos'
 import { Route as RelatoriosGeraisRouteImport } from './routes/relatorios-gerais'
 import { Route as Reunioes11RouteImport } from './routes/reunioes-1-1'
 import { Route as SetoresRouteImport } from './routes/setores'
+import { Route as SsoRouteImport } from './routes/sso'
 import { Route as SuperPesquisaRouteImport } from './routes/super-pesquisa'
 import { Route as VagasRouteImport } from './routes/vagas'
 import { Route as GamificacaoHistoricoRouteImport } from './routes/gamificacao.historico'
@@ -210,6 +211,11 @@ const SetoresRoute = SetoresRouteImport.update({
   path: '/setores',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SsoRoute = SsoRouteImport.update({
+  id: '/sso',
+  path: '/sso',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SuperPesquisaRoute = SuperPesquisaRouteImport.update({
   id: '/super-pesquisa',
   path: '/super-pesquisa',
@@ -280,6 +286,7 @@ export interface FileRoutesByFullPath {
   '/relatorios-gerais': typeof RelatoriosGeraisRoute
   '/reunioes-1-1': typeof Reunioes11Route
   '/setores': typeof SetoresRoute
+  '/sso': typeof SsoRoute
   '/super-pesquisa': typeof SuperPesquisaRoute
   '/vagas': typeof VagasRoute
   '/gamificacao/historico': typeof GamificacaoHistoricoRoute
@@ -321,6 +328,7 @@ export interface FileRoutesByTo {
   '/relatorios-gerais': typeof RelatoriosGeraisRoute
   '/reunioes-1-1': typeof Reunioes11Route
   '/setores': typeof SetoresRoute
+  '/sso': typeof SsoRoute
   '/super-pesquisa': typeof SuperPesquisaRoute
   '/vagas': typeof VagasRoute
   '/gamificacao/historico': typeof GamificacaoHistoricoRoute
@@ -363,6 +371,7 @@ export interface FileRoutesById {
   '/relatorios-gerais': typeof RelatoriosGeraisRoute
   '/reunioes-1-1': typeof Reunioes11Route
   '/setores': typeof SetoresRoute
+  '/sso': typeof SsoRoute
   '/super-pesquisa': typeof SuperPesquisaRoute
   '/vagas': typeof VagasRoute
   '/gamificacao/historico': typeof GamificacaoHistoricoRoute
@@ -406,6 +415,7 @@ export interface FileRouteTypes {
     | '/relatorios-gerais'
     | '/reunioes-1-1'
     | '/setores'
+    | '/sso'
     | '/super-pesquisa'
     | '/vagas'
     | '/gamificacao/historico'
@@ -447,6 +457,7 @@ export interface FileRouteTypes {
     | '/relatorios-gerais'
     | '/reunioes-1-1'
     | '/setores'
+    | '/sso'
     | '/super-pesquisa'
     | '/vagas'
     | '/gamificacao/historico'
@@ -488,6 +499,7 @@ export interface FileRouteTypes {
     | '/relatorios-gerais'
     | '/reunioes-1-1'
     | '/setores'
+    | '/sso'
     | '/super-pesquisa'
     | '/vagas'
     | '/gamificacao/historico'
@@ -530,6 +542,7 @@ export interface RootRouteChildren {
   RelatoriosGeraisRoute: typeof RelatoriosGeraisRoute
   Reunioes11Route: typeof Reunioes11Route
   SetoresRoute: typeof SetoresRoute
+  SsoRoute: typeof SsoRoute
   SuperPesquisaRoute: typeof SuperPesquisaRoute
   VagasRoute: typeof VagasRoute
   InscricaoVagaIdRoute: typeof InscricaoVagaIdRoute
@@ -763,6 +776,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SetoresRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sso': {
+      id: '/sso'
+      path: '/sso'
+      fullPath: '/sso'
+      preLoaderRoute: typeof SsoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/super-pesquisa': {
       id: '/super-pesquisa'
       path: '/super-pesquisa'
@@ -873,6 +893,7 @@ const rootRouteChildren: RootRouteChildren = {
   RelatoriosGeraisRoute: RelatoriosGeraisRoute,
   Reunioes11Route: Reunioes11Route,
   SetoresRoute: SetoresRoute,
+  SsoRoute: SsoRoute,
   SuperPesquisaRoute: SuperPesquisaRoute,
   VagasRoute: VagasRoute,
   InscricaoVagaIdRoute: InscricaoVagaIdRoute,
