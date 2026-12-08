@@ -11,3 +11,4 @@
 - Event emails go through Resend from server code only (src/lib/emails.server.ts) and every attempt is logged in email_envios; keeps the key off the browser and gives an audit trail.
 - Selected internal access policies authorize through protected account-linked `user_roles`, synchronized only from administrator-controlled employee records; signup metadata must never grant staff privileges.
 - Run selected permission regressions against the exact migration in isolated PGlite with the captured baseline schema; this exercises database enforcement without changing production records.
+- Radar 360 SSO runs as a server function (src/lib/radar-sso.functions.ts), not an Edge Function, and checks the account exists before generating a sign-in code; this stack has no Edge Functions and a magic link would otherwise create accounts.
