@@ -216,6 +216,11 @@ export function podeExcluirDescritivoCargo(usuario: UsuarioLogado | null | undef
   );
 }
 
+// Excluir o cargo inteiro (com as senioridades) pela tela Descritivo de Cargos: Administradores e Desenvolvedor do Sistema.
+export function podeExcluirCargo(usuario: UsuarioLogado | null | undefined) {
+  return podeExcluirDescritivoCargo(usuario);
+}
+
 // Quem pode alterar o papel de acesso das pessoas: Desenvolvedor do Sistema (conta mestre) ou Administrador.
 export function podeAlterarPapeis(usuario: UsuarioLogado | null | undefined) {
   if (!usuario) return false;

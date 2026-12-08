@@ -7,8 +7,8 @@ import { toast } from "sonner";
 
 import { PainelSidebar } from "@/components/painel/painel-sidebar";
 import { DescricaoCargoPrevia, mesAnoAtual } from "@/components/cargos/descricao-cargo-previa";
-import { podeExcluirDescritivoCargo, useUsuarioLogado } from "@/hooks/use-usuario-logado";
-import { EXTRA_VAZIO, excluirDescritivoCargo, listarCargos, temDescritivo, salvarDescritivoCargo, type CampoExtra, type Cargo, type ChaveTexto, type DescritivoDetalhes } from "@/lib/cargos";
+import { podeExcluirCargo, podeExcluirDescritivoCargo, useUsuarioLogado } from "@/hooks/use-usuario-logado";
+import { EXTRA_VAZIO, excluirCargo, excluirDescritivoCargo, listarCargos, temDescritivo, salvarDescritivoCargo, type CampoExtra, type Cargo, type ChaveTexto, type DescritivoDetalhes } from "@/lib/cargos";
 
 export const Route = createFileRoute("/descritivo-cargos")({
   head: () => ({
@@ -29,7 +29,9 @@ function DescritivoCargosPage() {
   const [pagina, setPagina] = useState(1);
   const { data: usuario } = useUsuarioLogado();
   const podeExcluir = podeExcluirDescritivoCargo(usuario);
+  const podeApagarCargo = podeExcluirCargo(usuario);
   const [excluindo, setExcluindo] = useState<Cargo | null>(null);
+  const [excluindoCargo, setExcluindoCargo] = useState<Cargo | null>(null);
   const [apagando, setApagando] = useState(false);
   const [visualizando, setVisualizando] = useState<Cargo | null>(null);
   const [detalhes, setDetalhes] = useState<DescritivoDetalhes | null>(null);
@@ -106,6 +108,27 @@ function DescritivoCargosPage() {
       setVisualizando(null);
     } catch {
       toast.error("Não foi possível excluir o descritivo.");
+    } finally {
+      setApagando(false);
+    }
+  }
+
+  async function confirmarExclusaoCargo() {
+    if (!excluindoCargo) return;
+    setApagando(true);
+    try {
+      await excluirCargo(excluindoCargo.id);
+      await queryClient.invalidateQueries({ queryKey: ["cargos"] });
+      toast.success("Cargo excluído.");
+      setExcluindoCargo(null);
+      setVisualizando(null);
+    } catch (erro) {
+      const mensagem = erro instanceof Error ? erro.message : "";
+      toast.error(
+        mensagem.includes("foreign key") || mensagem.includes("violates")
+          ? "Não é possível excluir: este cargo está vinculado a uma vaga."
+          : "Não foi possível excluir o cargo.",
+      );
     } finally {
       setApagando(false);
     }
@@ -192,24 +215,27 @@ function DescritivoCargosPage() {
                         {cargo.setor}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => abrir(cargo)}
-                      aria-label={`Editar descritivo de ${cargo.nome}`}
-                      className="shrink-0 rounded-lg p-2 text-white/70 transition hover:bg-panel-active hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                    >
-                      <Pencil className="size-4" aria-hidden />
-                    </button>
-                    {podeExcluir && temDescritivo(cargo) && (
+                    <div className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => setExcluindo(cargo)}
-                        aria-label={`Excluir descritivo de ${cargo.nome}`}
-                        className="shrink-0 rounded-lg p-2 text-white/70 transition hover:bg-destructive/20 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                        onClick={() => abrir(cargo)}
+                        aria-label={`Editar descritivo de ${cargo.nome}`}
+                        className="rounded-lg p-2 text-white/70 transition hover:bg-panel-active hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                       >
-                        <Trash2 className="size-4" aria-hidden />
+                        <Pencil className="size-4" aria-hidden />
                       </button>
-                    )}
+                      {podeApagarCargo && (
+                        <button
+                          type="button"
+                          onClick={() => setExcluindoCargo(cargo)}
+                          aria-label={`Excluir cargo ${cargo.nome}`}
+                          title="Excluir cargo"
+                          className="rounded-lg p-2 text-white/70 transition hover:bg-destructive/20 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                        >
+                          <Trash2 className="size-4" aria-hidden />
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <p className={`mt-3 whitespace-pre-line text-sm ${cargo.descritivo ? "text-white/85" : "text-white/50"}`}>
                     {cargo.descritivo || "Sem descritivo cadastrado."}
@@ -332,6 +358,43 @@ function DescritivoCargosPage() {
             </>
           );
         })()}
+
+      {excluindoCargo && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" role="presentation">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="excluir-cargo-titulo"
+            className="w-full max-w-md rounded-2xl border border-panel-active bg-panel p-5 shadow-2xl"
+          >
+            <h2 id="excluir-cargo-titulo" className="font-display text-lg font-semibold text-white">
+              Excluir cargo?
+            </h2>
+            <p className="mt-2 text-sm text-white/80">
+              O cargo <strong>{excluindoCargo.nome}</strong>, suas senioridades e o descritivo serão apagados. Essa ação não pode ser
+              desfeita.
+            </p>
+            <div className="mt-4 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setExcluindoCargo(null)}
+                disabled={apagando}
+                className="rounded-lg border border-panel-active px-4 py-2 text-sm font-semibold text-white transition hover:bg-panel-active disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmarExclusaoCargo}
+                disabled={apagando}
+                className="rounded-lg bg-destructive px-4 py-2 text-sm font-semibold text-white shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {apagando ? "Excluindo..." : "Excluir cargo"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {excluindo && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" role="presentation">

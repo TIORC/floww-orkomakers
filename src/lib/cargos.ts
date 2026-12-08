@@ -110,7 +110,24 @@ export type DadosCargo = {
 
 export type DadosSenioridade = Omit<Senioridade, "id">;
 
-// Cargos com as senioridades, do mais recente para o mais antigo.
+// Ordem hierárquica dos cargos, do maior para o menor. Quem não se encaixa em nenhum fica no fim, em ordem alfabética.
+const HIERARQUIA = ["coordenador", "lider", "analista", "assistente", "auxiliar", "estagi"];
+
+function normalizarParaBusca(texto: string) {
+  return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+export function posicaoHierarquica(nome: string) {
+  const normalizado = normalizarParaBusca(nome);
+  const indice = HIERARQUIA.findIndex((palavra) => normalizado.includes(palavra));
+  return indice === -1 ? HIERARQUIA.length : indice;
+}
+
+function compararHierarquia(a: Cargo, b: Cargo) {
+  return posicaoHierarquica(a.nome) - posicaoHierarquica(b.nome) || a.nome.localeCompare(b.nome, "pt-BR");
+}
+
+// Cargos ordenados por nível hierárquico (Coordenador > Líder > Analista > Assistente > Auxiliar > Estagiário).
 export async function listarCargos(): Promise<Cargo[]> {
   const { data, error } = await db
     .from("cargos")
@@ -118,7 +135,7 @@ export async function listarCargos(): Promise<Cargo[]> {
     .order("nome", { ascending: true });
   if (error) throw error;
 
-  return (data ?? []).map((item: Record<string, unknown>) => {
+  const cargos: Cargo[] = (data ?? []).map((item: Record<string, unknown>) => {
     const senioridades = (item["cargo_senioridades"] as Record<string, unknown>[] | null) ?? [];
     return {
       id: String(item["id"]),
@@ -138,6 +155,7 @@ export async function listarCargos(): Promise<Cargo[]> {
         })),
     };
   });
+  return cargos.sort(compararHierarquia);
 }
 
 // Cria ou atualiza o cargo e substitui as senioridades dele pelas informadas.
