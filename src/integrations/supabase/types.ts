@@ -697,6 +697,60 @@ export type Database = {
         }
         Relationships: []
       }
+      comunicado_confirmacoes: {
+        Row: {
+          comunicado_id: string
+          de_acordo_em: string
+          email: string
+          li_em: string
+        }
+        ComputedFields: never
+        Insert: {
+          comunicado_id: string
+          de_acordo_em?: string
+          email: string
+          li_em?: string
+        }
+        Update: {
+          comunicado_id?: string
+          de_acordo_em?: string
+          email?: string
+          li_em?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comunicado_confirmacoes_comunicado_id_fkey"
+            columns: ["comunicado_id"]
+            isOneToOne: false
+            referencedRelation: "comunicados"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      comunicado_destinatarios: {
+        Row: {
+          comunicado_id: string
+          email: string
+        }
+        ComputedFields: never
+        Insert: {
+          comunicado_id: string
+          email: string
+        }
+        Update: {
+          comunicado_id?: string
+          email?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comunicado_destinatarios_comunicado_id_fkey"
+            columns: ["comunicado_id"]
+            isOneToOne: false
+            referencedRelation: "comunicados"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comunicados: {
         Row: {
           autor_email: string | null
