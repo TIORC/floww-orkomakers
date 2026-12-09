@@ -286,6 +286,8 @@ export type Database = {
           curriculo_caminho: string | null
           data_nascimento: string | null
           descricao_experiencia: string | null
+          disc_codigo: string | null
+          disc_concluido_em: string | null
           email: string | null
           endereco: string | null
           experiencia_na_area: boolean | null
@@ -313,6 +315,8 @@ export type Database = {
           curriculo_caminho?: string | null
           data_nascimento?: string | null
           descricao_experiencia?: string | null
+          disc_codigo?: string | null
+          disc_concluido_em?: string | null
           email?: string | null
           endereco?: string | null
           experiencia_na_area?: boolean | null
@@ -339,6 +343,8 @@ export type Database = {
           curriculo_caminho?: string | null
           data_nascimento?: string | null
           descricao_experiencia?: string | null
+          disc_codigo?: string | null
+          disc_concluido_em?: string | null
           email?: string | null
           endereco?: string | null
           experiencia_na_area?: boolean | null
@@ -1555,6 +1561,16 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      buscar_codigo_disc_anterior: {
+        Args: {
+          p_data_nascimento: string
+          p_email: string
+          p_excluir: string
+          p_nome: string
+          p_telefone: string
+        }
+        Returns: string
+      }
       caminho_inscricao_valido: {
         Args: { p_bucket: string; p_nome: string }
         Returns: boolean
@@ -1688,6 +1704,10 @@ export type Database = {
           p_vaga: string
         }
         Returns: string
+      }
+      registrar_resultado_disc: {
+        Args: { p_codigo: string; p_id: string }
+        Returns: boolean
       }
       seguranca_administracao: {
         Args: Record<PropertyKey, never>
