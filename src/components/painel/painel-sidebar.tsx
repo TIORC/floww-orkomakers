@@ -149,6 +149,7 @@ const SECOES_RH: Secao[] = [
     icone: FileSearch,
     itens: [
       { label: "Relatórios Gerais", icon: BarChart3, to: "/relatorios-gerais" },
+      { label: "Relatório de Férias", icon: CalendarDays, to: "/relatorio-ferias" },
       { label: "Pesquisa de Satisfação", icon: Smile, to: "/pesquisa-satisfacao" },
       { label: "Pesquisa Rápida", icon: Zap, to: "/pesquisa-rapida" },
       { label: "Super Pesquisa", icon: ClipboardList, to: "/super-pesquisa" },
@@ -361,6 +362,13 @@ export function PainelSidebar() {
           aberto ? "translate-x-0" : "invisible -translate-x-full lg:visible"
         }`}
       >
+        <div className="flex shrink-0 justify-center px-4 py-4">
+          <img
+            src="/images/logo-floww-orkomakers.png"
+            alt="Grupo Orcoma Floww! Orcomakers"
+            className="h-[4.5rem] w-auto max-w-full object-contain"
+          />
+        </div>
         <nav
           aria-label="Menu principal"
           onClick={(evento) => {

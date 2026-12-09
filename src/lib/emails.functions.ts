@@ -60,32 +60,71 @@ export const publicarComunicado = createServerFn({ method: "POST" })
       .object({
         titulo: z.string().trim().min(1).max(200),
         mensagem: z.string().trim().min(1).max(10000),
-        publicoTipo: z.enum(["todos", "departamento", "unidade"]),
+        // HTML do editor (negrito, listas...). A tela limpa esse HTML antes de exibir.
+        mensagemHtml: z.string().max(60000).default(""),
+        // "time": comunicado do gestor para os próprios liderados (diretos).
+        publicoTipo: z.enum(["todos", "departamento", "unidade", "time"]),
         publicoValores: z.array(z.string().trim().max(200)).max(100),
         destaque: z.boolean(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    const admin = await getAdmin();
+    const emailQuem = ((context.claims as { email?: string }).email ?? "").trim().toLowerCase();
+
+    // Destinatários são definidos aqui no servidor, nunca pela lista enviada pela tela.
+    let emails: string[];
+    if (data.publicoTipo === "time") {
+      const { data: quem } = await admin
+        .from("colaboradores_importados")
+        .select("acesso_master, nivel_acesso")
+        .eq("email", emailQuem)
+        .maybeSingle();
+      const perfil = quem as { acesso_master?: boolean; nivel_acesso?: string } | null;
+      const podeComunicarTime =
+        Boolean(perfil?.acesso_master) || ["gestor", "administrador", "desenvolvedor"].includes(perfil?.nivel_acesso ?? "");
+      if (!podeComunicarTime) throw new Error("Só gestores podem comunicar o próprio time.");
+
+      const { data: liderados } = await admin
+        .from("colaboradores_importados")
+        .select("email")
+        .eq("gestor_direto_email", emailQuem);
+      emails = [...new Set((liderados ?? []).map((p: { email: string | null }) => (p.email ?? "").trim().toLowerCase()))].filter(
+        (e) => e && e !== emailQuem,
+      );
+      if (emails.length === 0) throw new Error("Você não tem liderados cadastrados para receber o comunicado.");
+    } else {
+      let consulta = admin.from("colaboradores_importados").select("email");
+      if (data.publicoTipo !== "todos") consulta = consulta.in(data.publicoTipo, data.publicoValores);
+      const { data: pessoas } = await consulta;
+      emails = [...new Set((pessoas ?? []).map((p: { email: string | null }) => (p.email ?? "").trim().toLowerCase()))].filter(Boolean);
+    }
+
     const { data: com, error } = await context.supabase
       .from("comunicados")
       .insert({
         autor_id: context.userId,
+        autor_email: emailQuem || null,
         titulo: data.titulo,
         mensagem: data.mensagem,
+        mensagem_html: data.mensagemHtml || null,
         publico_tipo: data.publicoTipo,
-        publico_valores: data.publicoValores,
-        destaque: data.destaque,
+        publico_valores: data.publicoTipo === "time" ? [emailQuem] : data.publicoValores,
+        destaque: data.publicoTipo === "time" ? false : data.destaque,
       })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
 
-    const admin = await getAdmin();
-    let consulta = admin.from("colaboradores_importados").select("email");
-    if (data.publicoTipo !== "todos") consulta = consulta.in(data.publicoTipo, data.publicoValores);
-    const { data: pessoas } = await consulta;
-    const emails = [...new Set((pessoas ?? []).map((p: { email: string | null }) => (p.email ?? "").trim().toLowerCase()))];
+    // Quem deve ler e aceitar o comunicado (pop-up obrigatório na primeira página).
+    const destinatarios = emails.map((email) => ({ comunicado_id: com.id, email }));
+    for (let i = 0; i < destinatarios.length; i += 500) {
+      const { error: erroDestinatarios } = await (admin as unknown as SupabaseClient<any>)
+        .from("comunicado_destinatarios")
+        .insert(destinatarios.slice(i, i + 500));
+      if (erroDestinatarios) throw new Error(erroDestinatarios.message);
+    }
 
     const html = layout(data.titulo, `<p>${escapar(data.mensagem).replace(/\n/g, "<br>")}</p>`);
     const resultado = { enviados: 0, pulados: 0, erros: 0 };

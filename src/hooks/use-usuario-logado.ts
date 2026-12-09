@@ -216,6 +216,17 @@ export function podeExcluirDescritivoCargo(usuario: UsuarioLogado | null | undef
   );
 }
 
+// Comunicar o próprio time (liderados diretos): Gestores, Administradores, Desenvolvedor do Sistema e conta master.
+export function podeComunicarTime(usuario: UsuarioLogado | null | undefined) {
+  if (!usuario) return false;
+  return (
+    usuario.acessoMaster ||
+    usuario.nivelAcesso === "gestor" ||
+    usuario.nivelAcesso === "administrador" ||
+    usuario.nivelAcesso === "desenvolvedor"
+  );
+}
+
 // Excluir o cargo inteiro (com as senioridades) pela tela Descritivo de Cargos: Administradores e Desenvolvedor do Sistema.
 export function podeExcluirCargo(usuario: UsuarioLogado | null | undefined) {
   return podeExcluirDescritivoCargo(usuario);

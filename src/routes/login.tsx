@@ -96,9 +96,9 @@ function LoginPage() {
       <section className="w-full max-w-md rounded-2xl border border-panel-active bg-panel p-8 shadow-2xl sm:p-10">
         <div className="text-center">
           <img
-            src="/images/logo-academy.png"
-            alt="Orcoma Orkomakers Academy"
-            className="mx-auto h-16 w-auto object-contain"
+            src="/images/logo-floww-orkomakers.png"
+            alt="Grupo Orcoma Floww! Orcomakers"
+            className="mx-auto h-20 w-auto object-contain"
           />
         </div>
 

@@ -11,6 +11,7 @@ import { CheckinSentimento } from "@/components/painel/checkin-sentimento";
 import { RankingMoedas } from "@/components/painel/ranking-moedas";
 import { FlowwShop } from "@/components/painel/floww-shop";
 import { CarregarMidiaDialog } from "@/components/painel/carregar-midia-dialog";
+import { ComunicadoObrigatorioPopup } from "@/components/painel/comunicado-obrigatorio";
 import { supabase } from "@/integrations/supabase/client";
 import { AlternadorVisao, type VisaoPainel } from "@/components/painel/alternador-visao";
 import { VisaoGestor } from "@/components/painel/visao-gestor";
@@ -115,6 +116,7 @@ function Index() {
 
   return (
     <div className="flex min-h-screen w-full bg-background">
+      <ComunicadoObrigatorioPopup />
       <PainelSidebar />
       <main className="min-w-0 flex-1 px-4 pb-10 pt-24 sm:px-6 lg:px-10">
         <div

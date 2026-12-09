@@ -699,10 +699,12 @@ export type Database = {
       }
       comunicados: {
         Row: {
+          autor_email: string | null
           autor_id: string
           destaque: boolean
           id: string
           mensagem: string
+          mensagem_html: string | null
           publicado_em: string
           publico_tipo: string
           publico_valores: string[]
@@ -710,20 +712,24 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          autor_email?: string | null
           autor_id?: string
           destaque?: boolean
           id?: string
           mensagem: string
+          mensagem_html?: string | null
           publicado_em?: string
           publico_tipo?: string
           publico_valores?: string[]
           titulo: string
         }
         Update: {
+          autor_email?: string | null
           autor_id?: string
           destaque?: boolean
           id?: string
           mensagem?: string
+          mensagem_html?: string | null
           publicado_em?: string
           publico_tipo?: string
           publico_valores?: string[]
