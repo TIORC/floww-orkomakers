@@ -1,256 +1,478 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 
-/* =====================================================================
-   TESTE DISC - 10.000 perguntas geradas por combinação (25 x 20 x 20)
-   D = Executora (Vermelho) | I = Comunicadora (Amarelo)
-   S = Planejadora (Verde)  | C = Analista (Azul)
-   O mapeamento resposta -> perfil NUNCA aparece na tela durante o teste.
-   Resultado: estimativa comportamental, não é laudo psicológico.
-   ===================================================================== */
+import {
+  BASE,
+  CONTROL,
+  HEX,
+  K,
+  SETORES_LISTA,
+  T2,
+  ehCandidatoTxt,
+  type DocDisc,
+  type Fator,
+  type LinhaT2,
+} from "@/lib/disc/disc-core";
+import { codificarDoc } from "@/lib/disc/disc-codigo";
+import { decodeCode } from "@/lib/disc/disc-core";
+import { RelatorioDisc } from "@/components/disc/relatorio-disc";
 
-type Trait = "D" | "I" | "S" | "C";
-type Mode = "most" | "least";
-type Answer = { t: Trait; m: Mode };
-type Option = { trait: Trait; text: string };
-type Question = { id: number; text: string; ask: string; mode: Mode; options: Option[] };
-type Scores = Record<Trait, number>;
-type Stage = "intro" | "t1" | "t2" | "result";
+// Diagnóstico DISC do candidato: duas listas de palavras, ordenação de 10 grupos e duas perguntas finais.
+// Ao terminar, o candidato copia um código e envia ao RH, que gera o relatório (ver /relatorio-disc).
+// Regras de cálculo: src/lib/disc/disc-core.js. Não altere as palavras aqui sem revisar o núcleo.
 
-// ---------- utilitários (PRNG com semente + embaralhar) ----------
-const mulberry32 = (semente: number) => () => {
-  let a = semente | 0;
-  a = (a + 0x6d2b79f5) | 0;
-  let t = Math.imul(a ^ (a >>> 15), 1 | a);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
+type Etapa = "intro" | "lista" | "ordem" | "final" | "fim";
+type Parte = { sel: string[]; ms: number; firstMs: number; unmarks: number };
 
-function pick<T>(r: () => number, arr: readonly T[]): T {
-  return arr[Math.floor(r() * arr.length)] as T;
-}
+const TITULOS_LISTA = [
+  {
+    titulo: "Eu sou…",
+    sub: "Marque todas as palavras que descrevem como você realmente é, no trabalho e fora dele.",
+  },
+  {
+    titulo: "O meu ambiente de trabalho espera que eu seja…",
+    sub: "Agora pense na sua função: marque tudo o que a empresa, a liderança e o cargo esperam de você, mesmo que não seja o seu jeito natural.",
+  },
+];
 
-function shuffle<T>(r: () => number, arr: readonly T[]): T[] {
-  const a = [...arr];
+const MINIMO_MARCADAS = 5;
+const SETOR_CANDIDATO = "Processo seletivo";
+
+function embaralhar<T>(lista: readonly T[]): T[] {
+  const a = [...lista];
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
+    const j = Math.floor(Math.random() * (i + 1));
     [a[i], a[j]] = [a[j] as T, a[i] as T];
   }
   return a;
 }
 
-// ---------- banco de partes das PERGUNTAS ----------
-const CTX: string[] = ["No trabalho,","Durante uma reunião,","Em um projeto em grupo,","Numa viagem com amigos,","Em casa, com a família,","Na faculdade,","Numa festa,","No meio de uma entrega importante,","Num dia comum de rotina,","Ao liderar uma equipe,","Ao ser novo em um grupo,","Numa fila longa,","Em um evento de networking,","Numa semana de muita pressão,","Ao organizar um evento,","Numa conversa com um colega,","Num treinamento,","Ao planejar o mês,","Em uma discussão de grupo,","Num momento de mudança,","Ao atender alguém,","Em um voluntariado,","Num fim de expediente,","Ao começar uma tarefa nova,","Numa decisão compartilhada,"];
-const TRG: string[] = ["surge um imprevisto que ninguém esperava.","alguém propõe um jeito totalmente novo de fazer as coisas.","você percebe que o prazo foi antecipado.","dois colegas entram em desacordo na sua frente.","falta informação para decidir com segurança.","você recebe uma responsabilidade que não era sua.","um plano combinado começa a dar errado.","alguém pede sua ajuda de última hora.","você precisa apresentar uma ideia ao grupo.","um erro é descoberto depois de tudo pronto.","todos esperam que alguém tome a iniciativa.","o clima do ambiente fica tenso.","você é elogiado em público.","você recebe uma crítica que não esperava.","as regras mudam no meio do caminho.","um desconhecido precisa de orientação sua.","o ritmo do grupo está mais lento que o esperado.","surgem várias opções e nenhuma parece perfeita.","alguém questiona sua forma de trabalhar.","você tem pouco tempo e muita coisa para resolver."];
-const ASK: string[] = ["Qual dessas reações é mais natural para você?","O que você tende a fazer?","Como você costuma agir?","Qual atitude mais se parece com a sua?","Qual seria seu primeiro movimento?","Que postura você assume, na prática?","Como você normalmente responde a isso?","Qual dessas opções descreve melhor seu jeito?","O que passa a ser sua prioridade?","Como pessoas próximas diriam que você reage?","Qual caminho você segue por instinto?","O que você faz quando ninguém diz o que fazer?","Que comportamento seu aparece primeiro?","Qual é a sua reação mais espontânea?","De que forma você costuma lidar com isso?","Qual resposta é a mais verdadeira no seu dia a dia?","O que você realmente faz, e não o que gostaria de fazer?","Como você age quando está no seu natural?","Qual dessas frases poderia ser sua?","Qual atitude você toma sem pensar muito?"];
-const ASK_LEAST: string[] = ["Qual dessas atitudes MENOS combina com você?","Qual dessas reações é a MAIS distante do seu jeito?","Com qual dessas opções você MENOS se identifica?"];
-export const TOTAL_QUESTIONS = CTX.length * TRG.length * ASK.length; // 10.000
+// Etapa 1 inclui as palavras de controle; a etapa 2 (ambiente) usa só as 40 palavras base.
+const POOL_LISTA: string[][] = [[...BASE.map((a) => a.w), ...CONTROL], BASE.map((a) => a.w)];
 
-// ---------- banco de RESPOSTAS (15 x 15 = 225 combinações por perfil) ----------
-// Frases de comportamento neutras, sem palavras que denunciem o perfil e com o mesmo peso social.
-// Cada alternativa é montada como "início + final", então os inícios e finais precisam combinar entre si.
-const POOL: Record<Trait, { a: string[]; b: string[] }> = {
-  D: {
-    a: ["Costumo definir o próximo passo antes que o grupo termine a conversa","Prefiro resolver a questão ainda hoje, mesmo sem ter todas as informações","Escolho um caminho e ajusto o percurso conforme avanço","Costumo colocar o prazo na frente das demais preocupações","Quando algo trava, procuro desbloquear sem pedir muita opinião","Sigo com a meta, mesmo quando isso gera algum desconforto","Costumo ir direto à parte que mais importa para o resultado","Tomo a iniciativa de distribuir as tarefas quando percebo que ninguém o faz","Encaro a situação como um desafio a ser vencido o quanto antes","Prefiro acelerar uma decisão a deixá-la pendente por muito tempo","Costumo deixar de lado detalhes secundários para avançar","Ao receber uma pauta nova, começo a agir antes de planejar tudo","Em momentos de impasse, costumo indicar uma saída","Não me incomodo em assumir o controle quando o grupo hesita","Costumo medir o sucesso pelo que foi entregue"],
-    b: ["e depois verifico se valeu a pena.","mesmo que alguém peça mais calma.","porque o tempo costuma ser o recurso mais escasso.","e sigo em frente mesmo se houver ruído.","sem perder muito tempo com justificativas.","pois a dúvida prolongada custa caro.","e ajusto o rumo quando os fatos pedirem.","mesmo que a decisão não agrade a todos.","e espero que os demais acompanhem o ritmo.","porque prefiro errar cedo a acertar tarde.","e cobro o andamento quando necessário.","pois o que importa é o que sai do papel.","e assumo o que vier depois disso.","sem muita cerimônia.","e deixo claro o próximo passo para todos."],
-  },
-  I: {
-    a: ["Costumo perceber rápido o humor do grupo e reagir a ele","Gosto de compartilhar o que estou pensando enquanto a conversa acontece","Ao sentir um clima pesado, puxo assunto de outra natureza","Acredito que boas ideias surgem quando as pessoas se sentem à vontade","Costumo convidar colegas mais quietos a dar sua opinião","Tendo a transmitir empolgação com aquilo que proponho","Gosto de contar histórias para ilustrar o que quero dizer","Sinto prazer em apresentar ideias para um público","Quando o plano não está claro, deixo a conversa tomar forma","Costumo lembrar as pessoas do que já foi conquistado","Procuro manter um tom leve, mesmo em assuntos sérios","Quando alguém está desanimado, costumo buscar uma palavra de estímulo","Gosto de criar conexões entre pessoas que ainda não se conhecem","Muitas vezes improviso soluções a partir do que aparece na hora","Gosto quando a equipe fica animada para o próximo passo"],
-    b: ["e isso costuma facilitar o restante da conversa.","mesmo que os detalhes ainda estejam em aberto.","pois acredito que o clima influencia o resultado.","e percebo que as pessoas se abrem mais assim.","para que ninguém fique de fora da discussão.","porque entusiasmo ajuda a manter o ritmo.","e isso costuma tornar a ideia mais fácil de entender.","sem precisar de muito preparo prévio.","pois confio que o caminho aparece no decorrer da conversa.","e isso costuma dar força para seguir adiante.","mesmo quando o assunto pede seriedade.","porque uma palavra certa muda o ânimo de alguém.","e isso costuma abrir oportunidades inesperadas.","sem me prender ao roteiro original.","e acompanho a empolgação com atenção."],
-  },
-  S: {
-    a: ["Costumo observar a situação por um tempo antes de me posicionar","Prefiro manter a rotina que já funciona bem para a equipe","Quando alguém precisa de ajuda, costumo ser um dos primeiros a oferecer","Gosto de ouvir todas as opiniões antes de decidir","Costumo cumprir o que combinei, mesmo quando o prazo aperta","Quando surgem mudanças, prefiro apresentá-las aos poucos","Procuro entender o impacto de uma decisão sobre as pessoas envolvidas","Costumo ser paciente com quem está aprendendo algo novo","Acompanho o andamento das tarefas com regularidade","Prefiro uma solução conhecida a arriscar algo que ainda não testei","Costumo evitar conversas que possam criar desconforto no grupo","Quando há conflito, busco primeiro restabelecer a calma","Gosto de manter o clima de cooperação entre os colegas","Costumo seguir o ritmo do grupo para não causar atrito","Prefiro construir relações duradouras a conquistar resultados rápidos"],
-    b: ["e só então dou minha contribuição.","mesmo que isso torne o processo um pouco mais lento.","pois acredito que estabilidade traz segurança.","e costumo levar em conta o que cada um sente.","sem deixar ninguém para trás.","porque mudanças bruscas costumam desgastar.","e isso ajuda a evitar surpresas desagradáveis.","pois cada pessoa tem o seu tempo.","e avisar com antecedência faz diferença para todos.","mesmo quando outra alternativa parece mais rápida.","para que o ambiente siga harmonioso.","porque tranquilidade favorece boas decisões.","e isso costuma fortalecer a confiança entre todos.","sem fazer alarde.","e acompanho os resultados com constância."],
-  },
-  C: {
-    a: ["Costumo checar as informações antes de tomar uma posição","Gosto de entender a lógica por trás de cada procedimento","Quando algo não bate, procuro a origem do problema","Costumo comparar alternativas com critérios bem definidos","Prefiro seguir um padrão testado a improvisar","Anoto dados e observações para consultar depois","Costumo revisar o trabalho antes de entregá-lo","Peço esclarecimentos quando as instruções não estão claras","Costumo separar o que foi comprovado do que é suposição","Gosto de organizar as informações em uma ordem lógica","Quando uma decisão é importante, levanto dados antes","Costumo questionar pontos que parecem bons demais para ser verdade","Prefiro acompanhar de perto a execução para evitar falhas","Gosto de estudar o assunto antes de opinar","Costumo medir o resultado com indicadores objetivos"],
-    b: ["e só depois tomo uma decisão.","mesmo que isso leve mais tempo do que o esperado.","pois precisão evita retrabalho.","e registro as conclusões para referência futura.","porque erros pequenos costumam crescer.","sem aceitar atalhos que comprometam a qualidade.","e reviso o raciocínio com calma.","pois confiança vem de dados consistentes.","mesmo que alguém prefira uma resposta mais rápida.","e explico o caminho que percorri.","porque um detalhe pode mudar tudo.","e ajusto minha posição se a evidência mudar.","para garantir que o padrão seja cumprido.","sem pressa para concluir.","e só então compartilho o resultado."],
-  },
-};
-const TR: Trait[] = ["D", "I", "S", "C"];
-
-// ---------- gerador determinístico: id (0..9999) + salt de sessão ----------
-export function generateQuestion(id: number, salt: number, mode: Mode = "most"): Question {
-  const r = mulberry32(id * 7919 + salt);
-  const text = `${CTX[id % 25]} ${TRG[Math.floor(id / 25) % 20]}`;
-  const ask = mode === "least" ? pick(r, ASK_LEAST) : (ASK[Math.floor(id / 500) % 20] as string);
-  const options: Option[] = shuffle(r, TR).map((t) => ({
-    trait: t,
-    text: `${pick(r, POOL[t].a)} ${pick(r, POOL[t].b)}`,
-  }));
-  return { id, text, ask, mode, options: shuffle(r, options) };
-}
-
-// ---------- pontuação ----------
-// "most": +1 no perfil escolhido. "least": +1/3 nos outros três perfis.
-function score(ans: Answer[]): Scores {
-  const s: Scores = { D: 0, I: 0, S: 0, C: 0 };
-  ans.forEach(({ t, m }) => {
-    if (m === "least") TR.filter((x) => x !== t).forEach((x) => (s[x] += 1 / 3));
-    else s[t] += 1;
-  });
-  TR.forEach((k) => (s[k] = Math.round((s[k] / ans.length) * 100)));
-  return s;
-}
-
-const PROFILES: Record<Trait, { name: string; color: string; strong: string[]; weak: string[] }> = {
-  D: { name: "Executora", color: "#dc2626", strong: ["Decisão rápida","Foco em resultado","Coragem para assumir riscos"], weak: ["Impaciência","Pouca escuta em momentos de pressão","Pode soar dura ou autoritária"] },
-  I: { name: "Comunicadora", color: "#eab308", strong: ["Carisma e persuasão","Criatividade","Energia que motiva pessoas"], weak: ["Dispersão e falta de foco","Dificuldade com detalhes","Pode prometer mais do que entrega"] },
-  S: { name: "Planejadora", color: "#16a34a", strong: ["Constância e lealdade","Escuta e empatia","Organização do processo"], weak: ["Resistência a mudanças","Dificuldade em dizer não","Evita confrontos necessários"] },
-  C: { name: "Analista", color: "#2563eb", strong: ["Precisão e qualidade","Pensamento crítico","Análise profunda de dados"], weak: ["Perfeccionismo","Demora para decidir","Pode ser visto como frio ou crítico demais"] },
-};
-const COLOR_NAME: Record<Trait, string> = { D: "Vermelho", I: "Amarelo", S: "Verde", C: "Azul" };
-
-// ---------- componente ----------
-export default function TesteDisc() {
-  const [stage, setStage] = useState<Stage>("intro");
-  const [qs, setQs] = useState<{ t1: Question[]; t2: Question[] }>({ t1: [], t2: [] });
-  const [i, setI] = useState(0);
-  const [a1, setA1] = useState<Answer[]>([]);
-  const [a2, setA2] = useState<Answer[]>([]);
-  const [sel, setSel] = useState<number | null>(null);
-
-  const start = () => {
-    const salt = Math.floor(Math.random() * 1e9);
-    // 30 ids distintos entre os 10.000 -> nenhum repete entre teste 1 e 2
-    const ids = shuffle(Math.random, Array.from({ length: TOTAL_QUESTIONS }, (_, k) => k)).slice(0, 30);
-    setQs({
-      t1: ids.slice(0, 15).map((id) => generateQuestion(id, salt)),
-      t2: ids.slice(15).map((id, k) => generateQuestion(id, salt, k % 3 === 2 ? "least" : "most")),
-    });
-    setA1([]);
-    setA2([]);
-    setI(0);
-    setSel(null);
-    setStage("t1");
-  };
-
-  const next = () => {
-    const list = stage === "t1" ? qs.t1 : qs.t2;
-    const atual = list[i];
-    if (!atual || sel === null) return;
-    const entry: Answer = { t: atual.options[sel]?.trait ?? "D", m: atual.mode };
-    setSel(null);
-    if (stage === "t1") {
-      setA1([...a1, entry]);
-      if (i === 14) {
-        setI(0);
-        setStage("t2");
-      } else setI(i + 1);
-    } else {
-      setA2([...a2, entry]);
-      if (i === 14) setStage("result");
-      else setI(i + 1);
-    }
-  };
-
-  if (stage === "intro") {
-    return (
-      <Wrap>
-        <div className="centro">
-        <h1>Teste de Perfil Comportamental</h1>
-        <p>São 30 perguntas em duas etapas de 15. Responda com sinceridade: escolha o que você <b>realmente faz</b>, não o que seria ideal. Não existem respostas certas ou erradas.</p>
-        <button className="btn-amarelo" onClick={start}>Começar</button>
-        </div>
-      </Wrap>
-    );
-  }
-
-  if (stage === "result") {
-    const p1 = score(a1);
-    const p2 = score(a2);
-    const avg = Object.fromEntries(TR.map((k) => [k, Math.round((p1[k] + p2[k]) / 2)])) as Scores;
-    const rank = [...TR].sort((x, y) => avg[y] - avg[x]);
-    const top = (p: Scores) => [...TR].sort((x, y) => p[y] - p[x])[0] as Trait;
-    const fidelity = TR.reduce((s, k) => s + Math.min(p1[k], p2[k]), 0); // sobreposição 0-100
-    const same = top(p1) === top(p2);
-    const level = fidelity >= 75 ? "Alta" : fidelity >= 55 ? "Moderada" : "Baixa";
-    const pri = rank[0] as Trait;
-    const sec = rank[1] as Trait;
-    return (
-      <Wrap>
-        <h1>Seu resultado</h1>
-        <p className="aviso">
-          <b>Esta é uma estimativa comportamental</b>, baseada nas suas respostas a este teste. Não é um laudo psicológico
-          e não substitui uma avaliação profissional.
-        </p>
-        <p className="muted">Fidelidade entre os testes: <b>{fidelity}% ({level})</b> · Perfil principal {same ? "confirmado" : "divergiu"} no teste 2.</p>
-        {rank.map((k) => (
-          <div key={k} className="bar">
-            <span>{PROFILES[k].name} ({COLOR_NAME[k]})</span>
-            <div><i style={{ width: avg[k] + "%", background: PROFILES[k].color }} /></div>
-            <b>{avg[k]}%</b>
-          </div>
-        ))}
-        <div className="card" style={{ borderColor: PROFILES[pri].color }}>
-          <h3>Primário: {PROFILES[pri].name} — {avg[pri]}%</h3>
-          <p><b>Pontos fortes:</b> {PROFILES[pri].strong.join(" · ")}</p>
-          <p><b>Pontos de atenção:</b> {PROFILES[pri].weak.join(" · ")}</p>
-        </div>
-        <div className="card" style={{ borderColor: PROFILES[sec].color }}>
-          <h3>Secundário: {PROFILES[sec].name} — {avg[sec]}%</h3>
-          <p><b>Pontos fortes:</b> {PROFILES[sec].strong.join(" · ")}</p>
-          <p><b>Pontos de atenção:</b> {PROFILES[sec].weak.join(" · ")}</p>
-        </div>
-        <p className="aviso">
-          Lembrete: esta estimativa é apenas um ponto de partida para conversas e não deve ser usada como única base para decisões.
-        </p>
-        <button className="btn" onClick={start}>Refazer (novas perguntas)</button>
-      </Wrap>
-    );
-  }
-
-  const q = (stage === "t1" ? qs.t1 : qs.t2)[i];
-  if (!q) return null;
-  const pct = ((i + (stage === "t2" ? 15 : 0)) / 30) * 100;
+function Barra() {
   return (
-    <Wrap>
-      <div className="muted">Etapa {stage === "t1" ? 1 : 2} de 2 · Pergunta {i + 1}/15</div>
-      <div className="prog"><i style={{ width: pct + "%" }} /></div>
-      <h2>{q.text}</h2>
-      <p><b>{q.ask}</b></p>
-      <div className="opcoes">
-      {q.options.map((o, k) => (
-        <button key={k} className={"opt" + (sel === k ? " on" : "")} onClick={() => setSel(k)}>
-          <span className="lt">{"ABCD"[k]}</span>
-          <span className="tx">{o.text}</span>
-        </button>
+    <div className="mb-6 flex h-2 max-w-xs overflow-hidden rounded" aria-hidden="true">
+      {K.map((k) => (
+        <span key={k} className="flex-1" style={{ background: HEX[k] }} />
       ))}
-      </div>
-      <button className="btn" disabled={sel === null} onClick={next}>{stage === "t2" && i === 14 ? "Ver resultado" : "Próxima"}</button>
-    </Wrap>
-  );
-}
-
-function Wrap({ children }: { children: ReactNode }) {
-  return (
-    <div className="disc">
-      <style>{`
-.disc{max-width:none;margin:0 auto;padding:28px 32px;font-family:system-ui,sans-serif;color:#1f2937}
-.disc .opcoes{display:grid;gap:0}
-@media (min-width:900px){.disc .opcoes{grid-template-columns:1fr 1fr;column-gap:14px}}
-.disc h1{font-size:34px}.disc h2{font-size:28px;line-height:1.35}
-.disc .muted{color:#6b7280;font-size:17px}
-.disc .aviso{background:#fef9c3;border:1px solid #facc15;border-radius:10px;padding:12px 16px;font-size:17px;line-height:1.5}
-.disc .prog{height:6px;background:#e5e7eb;border-radius:9px;margin:10px 0 20px}
-.disc .prog i{display:block;height:100%;background:#4f46e5;border-radius:9px;transition:width .3s}
-.disc .opt{display:flex;gap:14px;width:100%;text-align:left;padding:20px 22px;margin:10px 0;border:2px solid #e5e7eb;border-radius:14px;background:#fff;color:inherit;cursor:pointer;font-size:20px;line-height:1.45}
-.disc .opt.on{border-color:#4f46e5;background:#eef2ff}
-.disc .lt{font-weight:700;color:#4f46e5;font-size:22px}
-.disc .tx{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.disc .btn{margin-top:18px;padding:14px 28px;border:0;border-radius:10px;background:#4f46e5;color:#fff;font-size:19px;cursor:pointer}
-.disc .btn:disabled{opacity:.4;cursor:not-allowed}
-.disc .centro{text-align:center;padding:16px 0}
-.disc .btn-amarelo{margin-top:20px;padding:14px 40px;border:0;border-radius:10px;background:#facc15;color:#1f2937;font-size:19px;font-weight:700;cursor:pointer}
-.disc .btn-amarelo:hover{background:#eab308}
-.disc .btn-amarelo{animation:discPulso 2.2s ease-in-out infinite}
-@keyframes discPulso{0%,100%{box-shadow:0 0 0 0 rgba(250,204,21,.45)}50%{box-shadow:0 0 0 9px rgba(250,204,21,0)}}
-@media (prefers-reduced-motion:reduce){.disc .btn-amarelo{animation:none}}
-.disc .bar{display:grid;grid-template-columns:220px 1fr 60px;gap:12px;align-items:center;margin:10px 0;font-size:18px}
-.disc .bar div{height:12px;background:#e5e7eb;border-radius:9px;overflow:hidden}
-.disc .bar i{display:block;height:100%}
-.disc .card{border-left:6px solid;background:#f9fafb;padding:12px 16px;border-radius:10px;margin:14px 0}
-`}</style>
-      {children}
     </div>
   );
 }
+
+// Nome vem da inscrição. Empresa, cargo e setor não são pedidos ao candidato: o setor fica fixo
+// em "Processo seletivo", que é o que faz o teste usar as perguntas e opções de candidato.
+// Ao concluir, o código é salvo na inscrição (salvarResultado). Se falhar, o candidato fica na última tela e pode tentar de novo.
+// aoFinalizar: chamado no fim, quando o candidato quer voltar ao formulário para enviar a candidatura.
+export default function TesteDisc({
+  nomeCandidato,
+  salvarResultado,
+  aoFinalizar,
+}: {
+  nomeCandidato: string;
+  salvarResultado: (codigo: string) => Promise<void>;
+  aoFinalizar?: (codigo: string) => void;
+}) {
+  const nome = nomeCandidato.trim();
+  const [salvando, setSalvando] = useState(false);
+  const [erroSalvar, setErroSalvar] = useState("");
+  const [etapa, setEtapa] = useState<Etapa>("intro");
+  const [parteIdx, setParteIdx] = useState(0);
+  const [itens, setItens] = useState<string[]>([]);
+  const [marcadas, setMarcadas] = useState<string[]>([]);
+  const [partes, setPartes] = useState<Parte[]>([]);
+  const [t2Idx, setT2Idx] = useState(0);
+  const [t2Seq, setT2Seq] = useState<Fator[]>([]);
+  const [t2Ordem, setT2Ordem] = useState<Fator[]>([]);
+  const [t2Linhas, setT2Linhas] = useState<LinhaT2[]>([]);
+  const [talentos, setTalentos] = useState(0);
+  const [area, setArea] = useState("");
+  const [codigo, setCodigo] = useState("");
+  const tempo = useRef({ t0: 0, inicio: 0, primeiro: null as number | null, desmarques: 0 });
+  const foco = useRef({ blurs: 0, awayMs: 0, awaySince: null as number | null });
+
+  const ativo = etapa !== "intro" && etapa !== "fim";
+
+  // Monitora saídas da página e bloqueia copiar/recortar enquanto a avaliação está em curso.
+  useEffect(() => {
+    if (!ativo) return;
+    const sai = () => {
+      if (foco.current.awaySince !== null) return;
+      foco.current.blurs++;
+      foco.current.awaySince = performance.now();
+    };
+    const volta = () => {
+      if (foco.current.awaySince === null) return;
+      foco.current.awayMs += performance.now() - foco.current.awaySince;
+      foco.current.awaySince = null;
+    };
+    const visibilidade = () => (document.hidden ? sai() : volta());
+    const bloqueia = (e: Event) => e.preventDefault();
+    const eventos = ["copy", "cut", "contextmenu"] as const;
+    document.addEventListener("visibilitychange", visibilidade);
+    window.addEventListener("blur", sai);
+    window.addEventListener("focus", volta);
+    eventos.forEach((ev) => document.addEventListener(ev, bloqueia));
+    return () => {
+      document.removeEventListener("visibilitychange", visibilidade);
+      window.removeEventListener("blur", sai);
+      window.removeEventListener("focus", volta);
+      eventos.forEach((ev) => document.removeEventListener(ev, bloqueia));
+    };
+  }, [ativo]);
+
+  function comecarParte(i: number) {
+    setItens(embaralhar(POOL_LISTA[i] ?? []));
+    setMarcadas([]);
+    setParteIdx(i);
+    tempo.current = { ...tempo.current, inicio: performance.now(), primeiro: null, desmarques: 0 };
+    setEtapa("lista");
+  }
+
+  function iniciar() {
+    tempo.current = { t0: performance.now(), inicio: 0, primeiro: null, desmarques: 0 };
+    foco.current = { blurs: 0, awayMs: 0, awaySince: null };
+    setPartes([]);
+    comecarParte(0);
+  }
+
+  function alternar(palavra: string) {
+    if (marcadas.includes(palavra)) {
+      setMarcadas((m) => m.filter((x) => x !== palavra));
+      tempo.current.desmarques++;
+    } else {
+      setMarcadas((m) => [...m, palavra]);
+      if (tempo.current.primeiro === null) tempo.current.primeiro = performance.now();
+    }
+  }
+
+  function continuarLista() {
+    const t = tempo.current;
+    const fim = performance.now();
+    const parte: Parte = {
+      sel: marcadas,
+      ms: Math.round(fim - t.inicio),
+      firstMs: Math.round((t.primeiro ?? fim) - t.inicio),
+      unmarks: t.desmarques,
+    };
+    setPartes([...partes, parte]);
+    if (parteIdx === 0) comecarParte(1);
+    else comecarOrdem();
+  }
+
+  function comecarOrdem() {
+    setT2Idx(0);
+    setT2Linhas([]);
+    setT2Seq([]);
+    setT2Ordem(embaralhar(K));
+    tempo.current.inicio = performance.now();
+    setEtapa("ordem");
+  }
+
+  // Toque para colocar o grupo na próxima posição; tocar de novo num grupo já marcado tira o número dele.
+  function tocarGrupo(f: Fator) {
+    if (t2Seq.includes(f)) {
+      setT2Seq(t2Seq.filter((x) => x !== f));
+      return;
+    }
+    setT2Seq([...t2Seq, f]);
+  }
+
+  function proximaOrdem() {
+    const linha: LinhaT2 = {
+      row: t2Idx,
+      seq: t2Seq,
+      ms: Math.round(performance.now() - tempo.current.inicio),
+    };
+    setT2Linhas([...t2Linhas, linha]);
+    const proxima = t2Idx + 1;
+    if (proxima < T2.length) {
+      setT2Idx(proxima);
+      setT2Seq([]);
+      setT2Ordem(embaralhar(K));
+      tempo.current.inicio = performance.now();
+    } else {
+      setEtapa("final");
+    }
+  }
+
+  async function concluir() {
+    if (salvando) return;
+    const f = foco.current;
+    const agora = performance.now();
+    const doc: DocDisc = {
+      nome,
+      empresa: "",
+      cargo: "",
+      setor: SETOR_CANDIDATO,
+      attempts: 1,
+      finishedAt: new Date().toISOString(),
+      p1: partes[0] ?? { sel: [], ms: 0, firstMs: 0, unmarks: 0 },
+      p2: partes[1] ?? { sel: [], ms: 0, firstMs: 0, unmarks: 0 },
+      t2: t2Linhas,
+      focus: {
+        blurs: f.blurs,
+        awayMs: Math.round(f.awayMs + (f.awaySince !== null ? agora - f.awaySince : 0)),
+      },
+      totalMs: Math.round(agora - tempo.current.t0),
+      talentos,
+      areaDesejada: area,
+    };
+    const codigoGerado = codificarDoc(doc);
+    setSalvando(true);
+    setErroSalvar("");
+    try {
+      await salvarResultado(codigoGerado);
+      setCodigo(codigoGerado);
+      setEtapa("fim");
+    } catch (erro) {
+      setErroSalvar(erro instanceof Error ? erro.message : "Não foi possível salvar a sua avaliação. Tente novamente.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  const candidato = ehCandidatoTxt(SETOR_CANDIDATO);
+  const opcoesArea = candidato
+    ? SETORES_LISTA.filter((s) => s !== "Processo seletivo")
+    : ["Quero continuar na minha área", ...SETORES_LISTA.filter((s) => s !== "Processo seletivo")];
+
+  if (etapa === "intro") {
+    return (
+      <div className="grid gap-4 p-6 sm:p-8">
+        <Barra />
+        <h1 className="font-display text-3xl font-bold">Diagnóstico comportamental</h1>
+        <p className="text-slate-700">
+          São três etapas curtas, em torno de 10 a 15 minutos no total. Responda de uma vez só, sem interrupções: se a
+          página for recarregada, você recomeça. Reserve um momento tranquilo e sem interrupções.
+        </p>
+        <p className="text-sm text-slate-600">
+          Não existe resposta certa nem perfil melhor. Responda pensando em como você é de verdade, não em como
+          gostaria de ser. A primeira impressão costuma ser a mais precisa. Depois de avançar não é possível voltar.
+        </p>
+        <label className="grid gap-1 sm:max-w-xl">
+          <span className="text-sm font-semibold">Nome completo</span>
+          <input
+            type="text"
+            value={nome}
+            readOnly
+            className="rounded-lg border border-slate-300 bg-slate-100 px-3 py-3 text-slate-700"
+          />
+        </label>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className="rounded-lg bg-slate-900 px-5 py-3 font-semibold text-white disabled:opacity-40"
+            disabled={nome.length < 3}
+            onClick={iniciar}
+          >
+            Começar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (etapa === "lista") {
+    const info = TITULOS_LISTA[parteIdx];
+    const n = marcadas.length;
+    return (
+      <div className="grid gap-4 p-6 sm:p-8">
+        <p className="text-sm text-slate-600">
+          Etapa <b>{parteIdx + 1}</b> de 3
+        </p>
+        <div className="h-1 max-w-xs overflow-hidden rounded bg-slate-200">
+          <div className="h-full bg-slate-900" style={{ width: `${parteIdx === 0 ? 5 : 35}%` }} />
+        </div>
+        <h2 className="font-display text-2xl font-bold">{info?.titulo}</h2>
+        <p className="text-slate-600">{info?.sub}</p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={info?.titulo}>
+          {itens.map((palavra) => {
+            const on = marcadas.includes(palavra);
+            return (
+              <button
+                key={palavra}
+                type="button"
+                aria-pressed={on}
+                onClick={() => alternar(palavra)}
+                className={`rounded-full border-2 px-4 py-2 text-base transition ${
+                  on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white hover:border-slate-400"
+                }`}
+              >
+                {palavra}
+              </button>
+            );
+          })}
+        </div>
+        <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-slate-200 bg-white py-3">
+          <div>
+            <div className="font-semibold">
+              {n} {n === 1 ? "marcada" : "marcadas"}
+            </div>
+            <div className="text-sm text-slate-500">Marque no mínimo 5. O mais comum é entre 10 e 25.</div>
+          </div>
+          <button
+            type="button"
+            className="rounded-lg bg-slate-900 px-5 py-3 font-semibold text-white disabled:opacity-40"
+            disabled={n < MINIMO_MARCADAS}
+            onClick={continuarLista}
+          >
+            Continuar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (etapa === "ordem") {
+    return (
+      <div className="grid gap-4 p-6 sm:p-8">
+        <p className="text-sm text-slate-600">
+          Etapa <b>3</b> de 3 · pergunta <b>{t2Idx + 1}</b> de {T2.length}
+        </p>
+        <div className="h-1 max-w-xs overflow-hidden rounded bg-slate-200">
+          <div className="h-full bg-slate-900" style={{ width: `${65 + (t2Idx / T2.length) * 35}%` }} />
+        </div>
+        <h2 className="font-display text-2xl font-bold">
+          Ordene os quatro grupos, do que mais parece com você para o que menos parece
+        </h2>
+        <p className="text-slate-600">
+          Toque primeiro no grupo que mais combina com você. Depois no segundo, no terceiro e, por último, no que menos
+          combina. Todos os quatro precisam ser tocados.
+        </p>
+        <div className="grid max-w-2xl gap-3">
+          {t2Ordem.map((f) => {
+            const pos = t2Seq.indexOf(f);
+            const marcado = pos >= 0;
+            return (
+              <button
+                key={f}
+                type="button"
+                onClick={() => tocarGrupo(f)}
+                aria-pressed={marcado}
+                className={`flex items-center gap-4 rounded-xl border-2 bg-white p-4 text-left text-base transition ${
+                  marcado ? "border-slate-900" : "border-slate-200 hover:border-slate-400"
+                }`}
+              >
+                <span
+                  className={`flex size-9 shrink-0 items-center justify-center rounded-full border-2 font-semibold ${
+                    marcado ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 text-slate-400"
+                  }`}
+                >
+                  {marcado ? 4 - pos : "–"}
+                </span>
+                <span>{T2[t2Idx]?.[f]}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-slate-200 bg-white py-3">
+          <button
+            type="button"
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm"
+            onClick={() => setT2Seq([])}
+          >
+            Refazer esta pergunta
+          </button>
+          <button
+            type="button"
+            className="rounded-lg bg-slate-900 px-5 py-3 font-semibold text-white disabled:opacity-40"
+            disabled={t2Seq.length < 4}
+            onClick={proximaOrdem}
+          >
+            {t2Idx === T2.length - 1 ? "Concluir a ordenação" : "Próxima pergunta"}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (etapa === "final") {
+    return (
+      <div className="grid gap-6 p-6 sm:p-8">
+        <p className="text-sm text-slate-600">Para finalizar</p>
+        <h2 className="font-display text-2xl font-bold">Duas últimas perguntas</h2>
+        <fieldset className="grid gap-3">
+          <legend className="font-semibold">
+            {candidato
+              ? "O quanto o seu trabalho atual, ou o último, usa aquilo que você faz de melhor?"
+              : "O quanto o seu trabalho hoje usa aquilo que você faz de melhor?"}
+          </legend>
+          <div className="flex gap-2" role="group">
+            {[1, 2, 3, 4, 5].map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={talentos === v}
+                onClick={() => setTalentos(v)}
+                className={`flex-1 rounded-xl border-2 py-4 text-lg font-semibold transition ${
+                  talentos === v ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white"
+                }`}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+          <div className="flex justify-between text-sm text-slate-500">
+            <span>Quase nada</span>
+            <span>Totalmente</span>
+          </div>
+        </fieldset>
+        <label className="grid gap-2">
+          <span className="font-semibold">
+            {candidato
+              ? "Em qual área você gostaria de atuar?"
+              : "Se pudesse escolher, em qual área você gostaria de atuar daqui a dois anos?"}
+          </span>
+          <select
+            className="rounded-lg border border-slate-300 bg-white px-3 py-3"
+            value={area}
+            onChange={(e) => setArea(e.target.value)}
+          >
+            <option value="">Selecione…</option>
+            {opcoesArea.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+            <option value="Ainda não sei">Ainda não sei</option>
+          </select>
+        </label>
+        <div className="grid gap-2 border-t border-slate-200 pt-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-slate-500">Responda as duas para concluir.</span>
+            <button
+              type="button"
+              className="rounded-lg bg-slate-900 px-5 py-3 font-semibold text-white disabled:opacity-40"
+              disabled={!(talentos > 0 && area) || salvando}
+              onClick={concluir}
+            >
+              {salvando ? "Salvando..." : "Concluir avaliação"}
+            </button>
+          </div>
+          {erroSalvar && <p role="alert" className="text-sm text-red-600">{erroSalvar}</p>}
+        </div>
+      </div>
+    );
+  }
+
+  // etapa "fim": o resultado já está salvo na inscrição e não pode ser refeito.
+  return (
+    <div className="grid gap-6 p-6 sm:p-8">
+      <Barra />
+      <h1 className="font-display text-3xl font-bold">Avaliação concluída</h1>
+      <p className="text-slate-700">
+        Obrigado. As suas respostas foram registradas. Esta avaliação só pode ser feita uma vez, por isso não é possível
+        refazê-la.
+      </p>
+      <RelatorioDisc doc={decodeCode(codigo)} visaoCandidato />
+      {aoFinalizar && (
+        <div className="flex justify-center">
+          <button type="button" className="rounded-lg bg-emerald-600 px-6 py-3 font-semibold text-white hover:bg-emerald-500" onClick={() => aoFinalizar(codigo)}>
+            Encerrar e Enviar a candidatura!
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+

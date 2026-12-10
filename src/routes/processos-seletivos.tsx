@@ -18,9 +18,60 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { EmailCandidatoDialog, etapaTemEmail, type DadosEntrevistaEmail, type EtapaComEmail } from "@/components/processos-seletivos/email-candidato-dialog";
 import { enviarEmailCandidato } from "@/lib/emails.functions";
-import { gerarLinkAnexo } from "@/lib/inscricao.functions";
+import { excluirInscricao, gerarLinkAnexo } from "@/lib/inscricao.functions";
+import { podeExcluirCandidaturas, useUsuarioLogado } from "@/hooks/use-usuario-logado";
+import { RelatorioDisc } from "@/components/disc/relatorio-disc";
+import { computeReport, decodeCode, type DocDisc } from "@/lib/disc/disc-core";
 
 export const Route = createFileRoute("/processos-seletivos")({ component: ProcessosPage });
+
+// Impressão do relatório DISC: abre uma janela só com o relatório (com os mesmos estilos) e imprime essa janela.
+function imprimirRelatorio(elemento: HTMLElement | null) {
+  if (!elemento) return;
+  const janela = window.open("", "_blank", "width=900,height=1000");
+  if (!janela) {
+    toast.error("O navegador bloqueou a janela de impressão. Permita pop-ups deste site e tente de novo.");
+    return;
+  }
+  const estilos = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+    .map((no) => no.outerHTML)
+    .join("");
+  janela.document.open();
+  janela.document.write(
+    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Teste DISC</title>${estilos}` +
+      `<style>body{background:#fff;margin:0}.nao-imprimir{display:none!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>` +
+      `</head><body><div class="somente-impressao p-6">${elemento.outerHTML}</div></body></html>`,
+  );
+  janela.document.close();
+  setTimeout(() => {
+    janela.focus();
+    janela.print();
+  }, 400);
+}
+
+// Resultado do DISC salvo na candidatura, lido para exibição. Código inválido vira "sem resultado".
+function lerDisc(codigo: string | null): DocDisc | null {
+  if (!codigo) return null;
+  try {
+    return decodeCode(codigo);
+  } catch {
+    return null;
+  }
+}
+
+// Campo da ficha: perfil do DISC e atalho para o relatório completo.
+function ResumoDisc({ codigo, aoVer }: { codigo: string | null; aoVer: () => void }) {
+  const doc = lerDisc(codigo);
+  if (!doc) return <>Ainda não realizado</>;
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {computeReport(doc).prof.nome}
+      <button type="button" onClick={aoVer} className="text-xs font-semibold text-amber-400 underline">
+        Ver detalhes
+      </button>
+    </span>
+  );
+}
 
 const ETAPAS = ["Novos", "Triagem", "Entrevista", "Proposta", "Reprovado", "Contratado"] as const;
 type Etapa = (typeof ETAPAS)[number];
@@ -40,7 +91,7 @@ type Vaga = {
 const MOTIVOS_REPROVACAO = ["Não compareceu", "Desistência da vaga", "Não atendeu aos requisitos técnicos", "Perfil DISC incompatível com a vaga", "Não passou na entrevista", "Outro"] as const;
 type MotivoReprovacao = (typeof MOTIVOS_REPROVACAO)[number];
 // Dados que vêm da inscrição (banco).
-type Candidatura = { id: string; nome: string; endereco: string; bairro: string; cidade: string; cep: string; softSkills: string; hardSkills: string; telefone: string; email: string; dataNascimento: string; data: string; temCurriculo: boolean; motivacao: string; experienciaNaArea: boolean | null; tempoExperiencia: string; descricaoExperiencia: string; autorizaArmazenamento: boolean; perfilDisc: string };
+type Candidatura = { id: string; nome: string; endereco: string; bairro: string; cidade: string; cep: string; softSkills: string; hardSkills: string; telefone: string; email: string; dataNascimento: string; data: string; temCurriculo: boolean; motivacao: string; experienciaNaArea: boolean | null; tempoExperiencia: string; descricaoExperiencia: string; autorizaArmazenamento: boolean; perfilDisc: string; discCodigo: string | null };
 // Etapa e observações ainda ficam só nesta tela (não são gravadas no banco).
 type Entrevista = { local: string; data: string; horario: string; levar: string; mensagem: string };
 const MENSAGEM_BOA_SORTE = "Desejamos uma ótima entrevista! Fique tranquilo(a), queremos conhecer você melhor. Boa sorte!";
@@ -115,11 +166,13 @@ async function listarVagasProcessos(): Promise<Vaga[]> {
 async function listarCandidaturas(vagaId: string): Promise<Candidatura[]> {
   const { data, error } = await db
     .from("candidaturas")
-    .select("id, nome, endereco, bairro, cidade, cep, soft_skills, hard_skills, telefone, email, data_nascimento, criado_em, curriculo_caminho, motivacao, experiencia_na_area, tempo_experiencia, descricao_experiencia, autoriza_armazenamento, perfil_disc")
+    .select("id, nome, endereco, bairro, cidade, cep, soft_skills, hard_skills, telefone, email, data_nascimento, criado_em, curriculo_caminho, motivacao, experiencia_na_area, tempo_experiencia, descricao_experiencia, autoriza_armazenamento, perfil_disc, disc_codigo")
     .eq("vaga_id", vagaId)
+    // Só entra no processo quem concluiu o teste DISC.
+    .not("disc_concluido_em", "is", null)
     .order("criado_em", { ascending: false });
   if (error) throw error;
-  return ((data ?? []) as { id: string; nome: string; endereco: string | null; bairro: string | null; cidade: string | null; cep: string | null; soft_skills: string | null; hard_skills: string | null; telefone: string | null; email: string | null; data_nascimento: string | null; criado_em: string; curriculo_caminho: string | null; motivacao: string | null; experiencia_na_area: boolean | null; tempo_experiencia: string | null; descricao_experiencia: string | null; autoriza_armazenamento: boolean | null; perfil_disc: string | null }[]).map((linha) => ({
+  return ((data ?? []) as { id: string; nome: string; endereco: string | null; bairro: string | null; cidade: string | null; cep: string | null; soft_skills: string | null; hard_skills: string | null; telefone: string | null; email: string | null; data_nascimento: string | null; criado_em: string; curriculo_caminho: string | null; motivacao: string | null; experiencia_na_area: boolean | null; tempo_experiencia: string | null; descricao_experiencia: string | null; autoriza_armazenamento: boolean | null; perfil_disc: string | null; disc_codigo: string | null }[]).map((linha) => ({
     id: linha.id,
     nome: linha.nome,
     endereco: linha.endereco ?? "",
@@ -139,6 +192,7 @@ async function listarCandidaturas(vagaId: string): Promise<Candidatura[]> {
     descricaoExperiencia: linha.descricao_experiencia ?? "",
     autorizaArmazenamento: linha.autoriza_armazenamento === true,
     perfilDisc: linha.perfil_disc ?? "",
+    discCodigo: linha.disc_codigo ?? null,
   }));
 }
 
@@ -257,6 +311,7 @@ function ProcessosPage() {
   const [emailando, setEmailando] = useState<{ id: string; etapa: EtapaComEmail; entrevista?: DadosEntrevistaEmail | undefined } | null>(null);
   const [enviandoEmail, setEnviandoEmail] = useState(false);
   const [reprovando, setReprovando] = useState<{ id: string; motivo: MotivoReprovacao | ""; justificativa: string } | null>(null);
+  const [verDisc, setVerDisc] = useState(false);
 
   const vagasQuery = useQuery({ queryKey: ["processos-vagas"], queryFn: listarVagasProcessos });
   const vagas = vagasQuery.data ?? [];
@@ -282,6 +337,16 @@ function ProcessosPage() {
     [vagas, filtroStatus, busca],
   );
 
+  const { data: usuario } = useUsuarioLogado();
+  const excluirCandidatura = useMutation({
+    mutationFn: (id: string) => excluirInscricao({ data: { candidaturaId: id } }),
+    onSuccess: () => {
+      setPessoaAtivaId(null);
+      void queryClient.invalidateQueries({ queryKey: ["processos-candidaturas"] });
+      toast.success("Inscrição excluída.");
+    },
+    onError: (erro) => toast.error(erro instanceof Error ? erro.message : "Não foi possível excluir a inscrição."),
+  });
   const statusVaga = useMutation({
     mutationFn: ({ id, status }: { id: string; status: "ativa" | "encerrada" }) => definirStatusVaga(id, status),
     onSuccess: (_, { status }) => {
@@ -399,13 +464,26 @@ function ProcessosPage() {
         <div className="mt-5 overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Cargo</TableHead><TableHead>Setor</TableHead><TableHead>Gestor</TableHead><TableHead>Nº de candidatos</TableHead><TableHead>Data de abertura</TableHead><TableHead>Status</TableHead><TableHead>Inscrição</TableHead></TableRow></TableHeader><TableBody>{filtradas.map(v => <TableRow key={v.id} onClick={() => setVagaSelecionadaId(v.id)} className="cursor-pointer"><TableCell className="font-medium">{v.cargo}</TableCell><TableCell>{v.setor}</TableCell><TableCell>{v.gestor}</TableCell><TableCell><span className="flex items-center gap-2"><Users className="size-4 text-muted-foreground"/>{v.candidatos}</span></TableCell><TableCell>{v.abertura}</TableCell><TableCell><StatusToggle ativo={v.status === "Ativo"} rotulo={v.cargo} onAlternar={() => statusVaga.mutate({ id: v.id, status: v.status === "Ativo" ? "encerrada" : "ativa" })} /></TableCell><TableCell><div className="flex flex-wrap gap-2"><ControleInscricoes vaga={v} processando={inscricoesVaga.isPending} onAlternar={abertas => inscricoesVaga.mutate({ id: v.id, abertas })} /><BotaoLinkInscricao vaga={v} /></div></TableCell></TableRow>)}</TableBody></Table>{vagasQuery.isPending ? <p className="py-12 text-center text-sm text-muted-foreground">Carregando processos...</p> : null}{vagasQuery.isError ? <p className="py-12 text-center text-sm text-destructive">Não foi possível carregar os processos.</p> : null}{!vagasQuery.isPending && filtradas.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">Nenhum processo encontrado{busca ? <> para “{busca}”</> : null}.</p>}</div>
       </>}
     </CardContent></Card>
-    <Sheet open={!!pessoaAtiva} onOpenChange={open => !open && setPessoaAtivaId(null)}><SheetContent className="w-full overflow-y-auto p-0 sm:max-w-2xl"><SheetHeader className="space-y-0 bg-brand px-6 py-4 text-left"><SheetTitle className="text-base font-semibold text-slate-900">Ficha do candidato</SheetTitle><SheetDescription className="sr-only">Detalhes da candidatura</SheetDescription></SheetHeader>{pessoaAtiva && <div className="px-6 pb-8 pt-6">
+    <Sheet open={!!pessoaAtiva} onOpenChange={open => { if (!open) { setPessoaAtivaId(null); setVerDisc(false); } }}><SheetContent id="painel-ficha" className={`w-full overflow-y-auto p-0 ${verDisc ? "" : "sm:max-w-2xl"}`} style={verDisc ? { width: "min(96vw, 1200px)", maxWidth: "96vw" } : undefined}><SheetHeader className="nao-imprimir space-y-0 bg-brand px-6 py-4 text-left"><SheetTitle className="text-base font-semibold text-slate-900">Ficha do candidato</SheetTitle><SheetDescription className="sr-only">Detalhes da candidatura</SheetDescription></SheetHeader>{pessoaAtiva && verDisc && lerDisc(pessoaAtiva.discCodigo) ? <div className="min-w-0 overflow-x-auto px-6 pb-8 pt-6">
+      <div className="nao-imprimir mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h2 className="font-display text-xl font-bold">Teste DISC · {pessoaAtiva.nome}</h2>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => imprimirRelatorio(document.getElementById("impressao-disc"))}>Imprimir</Button>
+          <Button variant="outline" onClick={() => setVerDisc(false)}><ArrowLeft className="mr-2 size-4" /> Voltar à ficha</Button>
+        </div>
+      </div>
+      {/* O relatório foi feito para fundo claro: o texto fica escuro mesmo dentro do painel escuro. */}
+      <div id="impressao-disc" className="text-slate-900">
+        <RelatorioDisc doc={lerDisc(pessoaAtiva.discCodigo) as DocDisc} />
+      </div>
+    </div> : pessoaAtiva && <div className="px-6 pb-8 pt-6">
       <div className="flex items-center gap-5 border-b border-border pb-6"><FotoCandidato candidaturaId={pessoaAtiva.id} /><div className="min-w-0 space-y-2"><h2 className="break-words font-display text-2xl font-bold">{pessoaAtiva.nome}</h2><span className="inline-block rounded-full bg-amber-400/20 px-3 py-0.5 text-xs font-semibold text-amber-400">Etapa: {pessoaAtiva.etapa}</span><p className="text-xs text-panel-label">Candidatura em {pessoaAtiva.data}</p></div></div>
       <section className="space-y-3 border-b border-border py-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Contato</h3><dl className="grid grid-cols-2 gap-4 text-sm"><div><dt className="text-xs text-panel-label">Telefone</dt><dd className="font-semibold">{formatarTelefone(pessoaAtiva.telefone)}</dd></div><div className="min-w-0"><dt className="text-xs text-panel-label">E-mail</dt><dd className="break-all font-semibold">{pessoaAtiva.email || "—"}</dd></div></dl></section>
       <section className="space-y-3 border-b border-border py-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Dados pessoais</h3><dl className="grid grid-cols-2 gap-4 text-sm"><div><dt className="text-xs text-panel-label">Nascimento</dt><dd className="font-semibold">{pessoaAtiva.dataNascimento}</dd></div><div><dt className="text-xs text-panel-label">Idade</dt><dd className="font-semibold">{idadeDe(pessoaAtiva.dataNascimento)}</dd></div><div className="col-span-2"><dt className="text-xs text-panel-label">Endereço</dt><dd className="font-semibold">{pessoaAtiva.endereco || "—"}</dd></div><div><dt className="text-xs text-panel-label">Bairro</dt><dd className="font-semibold">{pessoaAtiva.bairro || "—"}</dd></div><div><dt className="text-xs text-panel-label">Cidade</dt><dd className="font-semibold">{pessoaAtiva.cidade || "—"}</dd></div><div><dt className="text-xs text-panel-label">CEP</dt><dd className="font-semibold">{pessoaAtiva.cep || "—"}</dd></div></dl></section>
-      <section className="space-y-4 border-b border-border py-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Informações de seleção</h3><div className="space-y-1"><p className="text-xs text-panel-label">Objetivo profissional</p><p className="whitespace-pre-wrap text-sm font-semibold">{pessoaAtiva.motivacao || "Não respondido"}</p></div><div className="space-y-1"><p className="text-xs text-panel-label">Soft skills</p><p className="whitespace-pre-wrap text-sm font-semibold">{pessoaAtiva.softSkills || "Não informado"}</p></div><div className="space-y-1"><p className="text-xs text-panel-label">Hard skills</p><p className="whitespace-pre-wrap text-sm font-semibold">{pessoaAtiva.hardSkills || "Não informado"}</p></div><div className="space-y-1"><p className="text-xs text-panel-label">Experiência na área</p><p className="text-sm font-semibold">{pessoaAtiva.experienciaNaArea === null ? "Não respondido" : pessoaAtiva.experienciaNaArea ? `Sim, ${pessoaAtiva.tempoExperiencia || "tempo não informado"}` : "Não"}</p>{pessoaAtiva.descricaoExperiencia ? <p className="whitespace-pre-wrap text-sm">{pessoaAtiva.descricaoExperiencia}</p> : null}</div><dl className="grid grid-cols-2 gap-4 text-sm"><div><dt className="text-xs text-panel-label">Teste DISC</dt><dd className="font-semibold">{pessoaAtiva.perfilDisc || "Ainda não realizado"}</dd></div><div><dt className="text-xs text-panel-label">Guardar dados para futuras entrevistas</dt><dd className="font-semibold">{pessoaAtiva.autorizaArmazenamento ? "Sim" : "Não"}</dd></div></dl></section>
+      <section className="space-y-4 border-b border-border py-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Informações de seleção</h3><div className="space-y-1"><p className="text-xs text-panel-label">Objetivo profissional</p><p className="whitespace-pre-wrap text-sm font-semibold">{pessoaAtiva.motivacao || "Não respondido"}</p></div><div className="space-y-1"><p className="text-xs text-panel-label">Soft skills</p><p className="whitespace-pre-wrap text-sm font-semibold">{pessoaAtiva.softSkills || "Não informado"}</p></div><div className="space-y-1"><p className="text-xs text-panel-label">Hard skills</p><p className="whitespace-pre-wrap text-sm font-semibold">{pessoaAtiva.hardSkills || "Não informado"}</p></div><div className="space-y-1"><p className="text-xs text-panel-label">Experiência na área</p><p className="text-sm font-semibold">{pessoaAtiva.experienciaNaArea === null ? "Não respondido" : pessoaAtiva.experienciaNaArea ? `Sim, ${pessoaAtiva.tempoExperiencia || "tempo não informado"}` : "Não"}</p>{pessoaAtiva.descricaoExperiencia ? <p className="whitespace-pre-wrap text-sm">{pessoaAtiva.descricaoExperiencia}</p> : null}</div><dl className="grid grid-cols-2 gap-4 text-sm"><div><dt className="text-xs text-panel-label">Teste DISC</dt><dd className="font-semibold"><ResumoDisc codigo={pessoaAtiva.discCodigo} aoVer={() => setVerDisc(true)} /></dd></div><div><dt className="text-xs text-panel-label">Guardar dados para futuras entrevistas</dt><dd className="font-semibold">{pessoaAtiva.autorizaArmazenamento ? "Sim" : "Não"}</dd></div></dl></section>
       <section className="space-y-3 border-b border-border py-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Arquivos</h3>{pessoaAtiva.temCurriculo ? <button type="button" onClick={() => abrirCurriculo(pessoaAtiva.id)} className="flex items-center gap-3 text-left text-sm text-brand underline"><FileText className="size-4"/>Abrir currículo</button> : <p className="flex items-center gap-3 text-sm text-panel-label"><FileText className="size-4"/>Sem currículo enviado</p>}</section>
       <section className="space-y-4 pt-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Acompanhamento</h3><div><label htmlFor="etapa" className="mb-2 block text-xs text-panel-label">Etapa atual</label><select id="etapa" value={pessoaAtiva.etapa} onChange={e => moverPessoa(pessoaAtiva.id, e.target.value as Etapa)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">{ETAPAS.map(e => <option key={e}>{e}</option>)}</select></div>{pessoaAtiva.etapa === "Entrevista" && pessoaAtiva.entrevista && <div className="space-y-1 rounded-lg border border-brand/40 bg-brand/5 p-3 text-sm"><p className="font-semibold text-brand">Entrevista: {formatarDataIso(pessoaAtiva.entrevista.data)} às {pessoaAtiva.entrevista.horario}</p><p>Local: {pessoaAtiva.entrevista.local}</p>{pessoaAtiva.entrevista.levar ? <p className="whitespace-pre-wrap">Levar: {pessoaAtiva.entrevista.levar}</p> : null}<button type="button" onClick={() => setEntrevistando({ id: pessoaAtiva.id, dados: pessoaAtiva.entrevista ?? ENTREVISTA_VAZIA })} className="pt-1 text-xs font-semibold text-brand underline">Editar dados da entrevista</button></div>}{pessoaAtiva.etapa === "Reprovado" && pessoaAtiva.motivo && <div className="rounded-lg border border-red-500/40 bg-red-500/5 p-3 text-sm"><p className="font-semibold text-red-500">Motivo: {pessoaAtiva.motivo}</p><p className="mt-1 whitespace-pre-wrap">{pessoaAtiva.justificativa}</p></div>}<div><label htmlFor="observacoes" className="mb-2 block text-xs text-panel-label">Observações</label><Textarea id="observacoes" rows={5} placeholder="Adicione observações sobre este candidato..." value={pessoaAtiva.observacoes} onChange={e => atualizarAcompanhamento(pessoaAtiva.id, { observacoes: e.target.value })}/></div></section>
+    {podeExcluirCandidaturas(usuario) ? <section className="pt-6"><button type="button" disabled={excluirCandidatura.isPending} onClick={() => { if (window.confirm(`Excluir a inscrição de ${pessoaAtiva.nome}? A ficha, a foto e o currículo serão apagados. Essa ação não pode ser desfeita.`)) excluirCandidatura.mutate(pessoaAtiva.id); }} className="rounded-md border border-destructive px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">{excluirCandidatura.isPending ? "Excluindo..." : "Excluir inscrição"}</button></section> : null}
     </div>}</SheetContent></Sheet>
     {entrevistando && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="presentation"><div role="dialog" aria-modal="true" aria-labelledby="entrevista-titulo" className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-panel-active bg-panel p-5 shadow-2xl"><h2 id="entrevista-titulo" className="font-display text-xl font-semibold text-white">Agendar entrevista</h2><p className="mt-1 text-sm text-white/80">Informe os dados da entrevista com <strong>{pessoas.find(p => p.id === entrevistando.id)?.nome}</strong>.</p>
       <div className="mt-4 grid gap-4">

@@ -15,6 +15,7 @@ import { emailPermitido, MENSAGEM_DOMINIO_EMAIL } from "@/lib/dominios-email";
 // A tipagem gerada do banco ainda não inclui colaboradores_importados.
 const db = supabase as unknown as SupabaseClient<any>;
 
+
 // Colunas reconhecidas na planilha de importação (mesmas do floww-hr-portal).
 export const COLUNAS_MODELO = [
   "ID",

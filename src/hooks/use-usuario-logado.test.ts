@@ -69,6 +69,26 @@ describe("gerenciar colaboradores (desligar / desativar)", () => {
   });
 });
 
+describe("acesso à Programação de Férias", () => {
+  it("Desenvolvedor e Administrador veem todos os setores", () => {
+    expect(podeVerTodosOsSetores(com("desenvolvedor"))).toBe(true);
+    expect(podeVerTodosOsSetores(com("administrador"))).toBe(true);
+  });
+
+  it("Gestor e Colaborador veem a página, mas só o próprio setor", () => {
+    for (const nivel of ["gestor", "colaborador"]) {
+      expect(podeVerProgramacaoFerias(com(nivel))).toBe(true);
+      expect(podeVerTodosOsSetores(com(nivel))).toBe(false);
+    }
+  });
+
+  it("Visitante não tem acesso", () => {
+    expect(podeVerProgramacaoFerias(com("convidado"))).toBe(false);
+    expect(podeVerTodosOsSetores(com("convidado"))).toBe(false);
+    expect(podeVerProgramacaoFerias(null)).toBe(false);
+  });
+});
+
 describe("backup e zerar mês do banco de horas", () => {
   it("a TI Maracas, a Yasmin e a Cléo podem, pelo e-mail da conta", () => {
     expect(
@@ -90,26 +110,6 @@ describe("backup e zerar mês do banco de horas", () => {
       podeZerarBancoDeHoras({ ...com("desenvolvedor"), email: "outro.dev@orcoma.com.br" }),
     ).toBe(false);
     expect(podeZerarBancoDeHoras(null)).toBe(false);
-  });
-});
-
-describe("acesso à Programação de Férias", () => {
-  it("Desenvolvedor e Administrador veem todos os setores", () => {
-    expect(podeVerTodosOsSetores(com("desenvolvedor"))).toBe(true);
-    expect(podeVerTodosOsSetores(com("administrador"))).toBe(true);
-  });
-
-  it("Gestor e Colaborador veem a página, mas só o próprio setor", () => {
-    for (const nivel of ["gestor", "colaborador"]) {
-      expect(podeVerProgramacaoFerias(com(nivel))).toBe(true);
-      expect(podeVerTodosOsSetores(com(nivel))).toBe(false);
-    }
-  });
-
-  it("Visitante não tem acesso", () => {
-    expect(podeVerProgramacaoFerias(com("convidado"))).toBe(false);
-    expect(podeVerTodosOsSetores(com("convidado"))).toBe(false);
-    expect(podeVerProgramacaoFerias(null)).toBe(false);
   });
 });
 

@@ -168,6 +168,11 @@ export function podeAprovarAvisos(usuario: UsuarioLogado | null | undefined) {
   );
 }
 
+// Excluir inscrições de candidatos (com foto e currículo): só o Desenvolvedor do Sistema. O banco confere pelo papel protegido.
+export function podeExcluirCandidaturas(usuario: UsuarioLogado | null | undefined) {
+  return usuario?.nivelAcesso === "desenvolvedor";
+}
+
 // Excluir a própria solicitação de aviso: só Administradores e Desenvolvedor do Sistema. O banco confere pelo papel protegido.
 export function podeExcluirSolicitacoesAvisos(usuario: UsuarioLogado | null | undefined) {
   if (!usuario) return false;

@@ -1,10 +1,11 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Camera, CheckCircle2, MapPin, Paperclip } from "lucide-react";
 
-import { buscarVagaParaInscricao, enviarInscricao } from "@/lib/inscricao.functions";
+import { buscarVagaParaInscricao, enviarInscricao, verificarDiscAnterior } from "@/lib/inscricao.functions";
+import TesteDisc from "@/components/inscricao/teste-disc";
 
 export const Route = createFileRoute("/inscricao/$vagaId")({
   head: () => ({
@@ -23,9 +24,6 @@ const TIPO_POR_EXTENSAO: Record<string, string> = {
 const TIPOS_FOTO = ["image/jpeg"];
 // Cartão com responsabilidades e requisitos da vaga. Oculto por enquanto; mude para true para exibir de novo.
 const MOSTRAR_DETALHES_VAGA = false;
-// Modo de teste: o botão do teste DISC abre a página sem exigir o formulário e sem registrar inscrição.
-// Deixe true só durante os testes. Mude para false antes de publicar para os candidatos.
-const PERMITIR_TESTE_DISC_SEM_INSCRICAO = true;
 
 // Campos de texto dentro do formulário branco.
 const CAMPO = "h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-600";
@@ -46,10 +44,11 @@ function tipoDoCurriculo(arquivo: File) {
 }
 
 // Fundo da página em azul; o conteúdo fica em cartões brancos.
-function Pagina({ children }: { children: ReactNode }) {
+// largura "total" ocupa a tela inteira (usado no teste DISC, para o relatório caber sem apertar).
+function Pagina({ children, largura = "padrao" }: { children: ReactNode; largura?: "padrao" | "total" }) {
   return (
     <main className="min-h-screen bg-blue-800 px-4 py-10 text-white sm:px-6">
-      <div className="mx-auto grid max-w-3xl gap-6">{children}</div>
+      <div className={`mx-auto grid gap-6 ${largura === "total" ? "w-full" : "max-w-3xl"}`}>{children}</div>
     </main>
   );
 }
@@ -60,7 +59,6 @@ function Cartao({ children }: { children: ReactNode }) {
 
 function InscricaoPage() {
   const { vagaId } = Route.useParams();
-  const navigate = useNavigate();
   const vagaQuery = useQuery({
     queryKey: ["inscricao-vaga", vagaId],
     queryFn: async () => {
@@ -98,6 +96,13 @@ function InscricaoPage() {
   const [erroCurriculo, setErroCurriculo] = useState("");
   const [consentimento, setConsentimento] = useState(false);
   const [enviada, setEnviada] = useState(false);
+  const [mostrarModal, setMostrarModal] = useState(false);
+  // Teste DISC feito dentro do formulário: o código fica aqui até o envio, quando vai para a candidatura.
+  const [discCodigo, setDiscCodigo] = useState<string | null>(null);
+  const [discJaFeito, setDiscJaFeito] = useState(false);
+  const [fazendoDisc, setFazendoDisc] = useState(false);
+  const [verificandoDisc, setVerificandoDisc] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   // Libera a pré-visualização da foto anterior quando ela muda.
   useEffect(() => {
@@ -107,7 +112,8 @@ function InscricaoPage() {
   }, [fotoPreview]);
 
   const envio = useMutation({
-    mutationFn: async () => {
+    // codigo: resultado do DISC que vai junto com a candidatura (passado direto, para não depender do estado ainda não atualizado).
+    mutationFn: async (codigo: string | null) => {
       const vaga = vagaQuery.data;
       if (!vaga) throw new Error("Esta vaga não está disponível para inscrição.");
       if (!foto) throw new Error("Envie a sua foto para se inscrever.");
@@ -135,12 +141,13 @@ function InscricaoPage() {
           consentimento: true,
           foto: { tipo: foto.type, base64: fotoBase64 },
           curriculo: { tipo: tipoDoCurriculo(curriculo), base64: curriculoBase64 },
+          discCodigo: codigo,
         },
       });
     },
-    onSuccess: (resultado) => {
-      // A inscrição já está registrada: segue para o teste DISC.
-      navigate({ to: "/inscricao/$vagaId/disc", params: { vagaId }, search: { candidatura: resultado.candidaturaId } });
+    onSuccess: () => {
+      setEnviada(true);
+      setMostrarModal(true);
     },
     onError: (erro) => toast.error(erro instanceof Error ? erro.message : "Não foi possível enviar a inscrição. Tente novamente."),
   });
@@ -174,9 +181,57 @@ function InscricaoPage() {
     setCurriculo(arquivo);
   }
 
+  // Confere os campos antes de abrir o teste DISC, para não pedir o teste com o formulário incompleto.
+  function formularioPronto(): boolean {
+    if (!formRef.current?.reportValidity()) return false;
+    if (!foto) {
+      setErroFoto("A foto é obrigatória.");
+      toast.error("Envie a sua foto para se inscrever.");
+      return false;
+    }
+    if (!curriculo) {
+      setErroCurriculo("O currículo é obrigatório.");
+      toast.error("Anexe o seu currículo para se inscrever.");
+      return false;
+    }
+    if (possuiExperiencia === null) {
+      toast.error("Informe se você tem experiência na área.");
+      return false;
+    }
+    if (!consentimento) {
+      toast.error("Aceite o tratamento dos seus dados para se inscrever.");
+      return false;
+    }
+    return true;
+  }
+
+  async function iniciarDisc() {
+    if (!formularioPronto()) return;
+    setVerificandoDisc(true);
+    try {
+      const { jaRealizado } = await verificarDiscAnterior({
+        data: { nome: nome.trim(), dataNascimento, email: email.trim().toLowerCase(), telefone: telefone.replace(/\D/g, "") },
+      });
+      if (jaRealizado) {
+        setDiscJaFeito(true);
+        toast.success("Você já concluiu a avaliação DISC. Ela será usada nesta candidatura.");
+      } else {
+        setFazendoDisc(true);
+      }
+    } catch (erro) {
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível iniciar o teste. Tente novamente.");
+    } finally {
+      setVerificandoDisc(false);
+    }
+  }
+
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (envio.isPending) return;
+    if (!discCodigo && !discJaFeito) {
+      toast.error("Realize o teste DISC antes de enviar a candidatura.");
+      return;
+    }
     if (!foto) {
       setErroFoto("A foto é obrigatória.");
       toast.error("Envie a sua foto para se inscrever.");
@@ -195,7 +250,7 @@ function InscricaoPage() {
       toast.error("Aceite o tratamento dos seus dados para se inscrever.");
       return;
     }
-    envio.mutate();
+    envio.mutate(discCodigo);
   }
 
   if (vagaQuery.isPending) {
@@ -233,7 +288,30 @@ function InscricaoPage() {
   const etiquetasSkills = (itens: string[]) => itens.map((item) => <span key={item} className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-800">{item}</span>);
 
   return (
-    <Pagina>
+    <Pagina largura={fazendoDisc ? "total" : "padrao"}>
+      {mostrarModal ? (
+        <div role="dialog" aria-modal="true" aria-labelledby="envio-titulo" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="grid max-w-md gap-4 rounded-2xl bg-emerald-600 p-6 text-center text-white shadow-xl">
+            <CheckCircle2 className="mx-auto size-12" aria-hidden />
+            <h2 id="envio-titulo" className="font-display text-xl font-semibold">
+              Candidatura enviada!
+            </h2>
+            <p>
+              Sua Candidatura para a vaga <b>{vagaQuery.data?.titulo}</b> foi enviada com sucesso! Aguarde o retorno do nosso
+              time!
+            </p>
+            <p className="text-sm opacity-90">~Equipe RH Orcoma</p>
+            <button
+              type="button"
+              onClick={() => setMostrarModal(false)}
+              className="mx-auto rounded-full bg-white px-5 py-2 font-semibold text-emerald-700"
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <header className="grid gap-3">
         <p className="text-sm font-medium text-amber-300">Vaga aberta</p>
         <h1 className="font-display text-3xl font-semibold">{vaga.titulo}</h1>
@@ -275,8 +353,18 @@ function InscricaoPage() {
             <h2 className="font-display text-2xl font-semibold">Inscrição enviada!</h2>
             <p className="text-sm text-slate-600">Recebemos a sua inscrição. Obrigado pelo interesse.</p>
           </div>
+        ) : fazendoDisc ? (
+          <TesteDisc
+            nomeCandidato={nome}
+            salvarResultado={async (codigo) => setDiscCodigo(codigo)}
+            aoFinalizar={(codigo) => {
+              setDiscCodigo(codigo);
+              setFazendoDisc(false);
+              envio.mutate(codigo);
+            }}
+          />
         ) : (
-          <form onSubmit={enviar} className="grid gap-6">
+          <form ref={formRef} onSubmit={enviar} className="grid gap-6">
             <h2 className="font-display text-xl font-semibold">Área do Candidato</h2>
 
             <div className="flex items-stretch gap-6">
@@ -413,20 +501,28 @@ function InscricaoPage() {
               <span>Autorizo e tenho ciência de que os dados aqui informados serão armazenados em nosso banco de dados para futuras entrevistas. <span className="text-xs text-slate-500">(opcional)</span></span>
             </label>
 
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={envio.isPending}
-                onClick={(evento) => {
-                  if (PERMITIR_TESTE_DISC_SEM_INSCRICAO) {
-                    evento.preventDefault();
-                    navigate({ to: "/inscricao/$vagaId/disc", params: { vagaId }, search: { candidatura: "teste" } });
-                  }
-                }}
-                className="rounded-full bg-yellow-400 px-6 py-2.5 text-sm font-bold text-slate-900 shadow transition hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {envio.isPending ? "Enviando..." : "Realizar Teste Disc!!"}
-              </button>
+            <div className="flex items-center justify-end gap-3">
+              {discCodigo || discJaFeito ? (
+                <>
+                  {discCodigo ? <span className="text-sm font-medium text-emerald-700">Teste DISC concluído</span> : null}
+                  <button
+                    type="submit"
+                    disabled={envio.isPending}
+                    className="rounded-full bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white shadow transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {envio.isPending ? "Enviando..." : "Enviar Candidatura!"}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={iniciarDisc}
+                  disabled={verificandoDisc}
+                  className="rounded-full bg-yellow-400 px-6 py-2.5 text-sm font-bold text-slate-900 shadow transition hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {verificandoDisc ? "Verificando..." : "Realizar Teste Disc!!"}
+                </button>
+              )}
             </div>
           </form>
         )}

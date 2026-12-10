@@ -27,7 +27,6 @@ import {
   Home,
   LayoutDashboard,
   History,
-  Hourglass,
   Megaphone,
   Menu,
   MessageSquareText,
@@ -44,6 +43,7 @@ import {
   Zap,
   ScrollText,
   SearchCheck,
+  Hourglass,
   type LucideIcon,
 } from "lucide-react";
 
@@ -98,6 +98,11 @@ const SECOES_PRINCIPAIS: Secao[] = [
       { label: "Administração do Shop", icon: Store, somenteGestao: true },
     ],
   },
+  {
+    titulo: "Teste DISC",
+    icone: SearchCheck,
+    itens: [{ label: "Teste DISC", icon: SearchCheck, to: "/teste-disc" }],
+  },
 ];
 
 const SECOES_DEPARTAMENTO_PESSOAL: Secao[] = [
@@ -150,6 +155,7 @@ const SECOES_RH: Secao[] = [
     itens: [
       { label: "Relatórios Gerais", icon: BarChart3, to: "/relatorios-gerais" },
       { label: "Relatório de Férias", icon: CalendarDays, to: "/relatorio-ferias" },
+      { label: "Relatório DISC", icon: FileSearch, to: "/relatorio-disc" },
       { label: "Pesquisa de Satisfação", icon: Smile, to: "/pesquisa-satisfacao" },
       { label: "Pesquisa Rápida", icon: Zap, to: "/pesquisa-rapida" },
       { label: "Super Pesquisa", icon: ClipboardList, to: "/super-pesquisa" },

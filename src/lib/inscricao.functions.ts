@@ -84,6 +84,8 @@ export const enviarInscricao = createServerFn({ method: "POST" })
         descricaoExperiencia: z.string().trim().max(10000, "A descrição da experiência aceita no máximo 10.000 caracteres."),
         autorizaArmazenamento: z.boolean().default(false),
         perfilDisc: z.enum(["Analista", "Planejador", "Comunicador", "Executor"]).nullable().default(null),
+        // Código do teste DISC feito no formulário. Pode ser omitido se a pessoa já fez o teste antes (ver abaixo).
+        discCodigo: z.string().min(10).max(20000).nullable().default(null),
         consentimento: z.literal(true, { errorMap: () => ({ message: "É preciso aceitar o tratamento dos dados." }) }),
         foto: z.object({
           tipo: z.enum(["image/jpeg"], { errorMap: () => ({ message: "A foto deve ser JPG." }) }),
@@ -106,6 +108,11 @@ export const enviarInscricao = createServerFn({ method: "POST" })
     const cliente = getClientePublico();
     const id = crypto.randomUUID();
     const enviados: { bucket: string; caminho: string }[] = [];
+
+    // Quem já fez o teste não refaz: vale o resultado anterior da mesma pessoa. Senão, é preciso o código feito agora.
+    const codigoDisc =
+      (await buscarCodigoDiscAnterior(cliente, data)) ?? data.discCodigo;
+    if (!codigoDisc) throw new Error("Conclua o teste DISC antes de enviar a candidatura.");
 
     try {
       const caminhoFoto = `${data.vagaId}/${id}.${EXTENSAO_FOTO[data.foto.tipo]}`;
@@ -172,7 +179,53 @@ export const enviarInscricao = createServerFn({ method: "POST" })
       throw erro;
     }
 
+    // Fora do bloco acima: a inscrição já existe, então um erro aqui não pode apagar os arquivos dela.
+    const { error: erroDisc } = await (cliente as unknown as SupabaseClient<any>).rpc("registrar_resultado_disc", {
+      p_id: id,
+      p_codigo: codigoDisc,
+    });
+    if (erroDisc) {
+      console.error("[inscricao] erro ao salvar o resultado do DISC:", erroDisc);
+      throw new Error("Sua inscrição foi recebida, mas a avaliação DISC não foi salva. Entre em contato com o RH.");
+    }
+
     return { ok: true as const, candidaturaId: id };
+  });
+
+// Código do DISC de uma pessoa que já concluiu o teste em qualquer inscrição (e-mail, telefone ou nome com a mesma data de nascimento).
+async function buscarCodigoDiscAnterior(
+  cliente: ReturnType<typeof getClientePublico>,
+  pessoa: { nome: string; dataNascimento: string; email: string; telefone: string },
+): Promise<string | null> {
+  const { data: codigo, error } = await (cliente as unknown as SupabaseClient<any>).rpc("buscar_codigo_disc_anterior", {
+    p_excluir: null,
+    p_nome: pessoa.nome,
+    p_data_nascimento: pessoa.dataNascimento,
+    p_email: pessoa.email,
+    p_telefone: pessoa.telefone,
+  });
+  if (error) {
+    console.error("[inscricao] erro ao verificar a avaliação DISC anterior:", error);
+    throw new Error("Não foi possível verificar a sua avaliação DISC. Tente novamente.");
+  }
+  return typeof codigo === "string" && codigo.length > 0 ? codigo : null;
+}
+
+// Diz ao formulário se a pessoa já fez o teste (sem devolver o resultado).
+export const verificarDiscAnterior = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        nome: z.string().trim().min(2).max(120),
+        dataNascimento,
+        email: z.string().trim().toLowerCase().max(254),
+        telefone: z.string().max(20),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const codigo = await buscarCodigoDiscAnterior(getClientePublico(), data);
+    return { jaRealizado: codigo !== null };
   });
 
 // Link temporário para abrir a foto ou o currículo. Usa a sessão de quem pede: só a gestão consegue ler (regras do banco).
@@ -194,4 +247,35 @@ export const gerarLinkAnexo = createServerFn({ method: "POST" })
     const { data: assinado, error: erroAssinatura } = await leitor.storage.from(bucket).createSignedUrl(caminho, 300);
     if (erroAssinatura || !assinado) throw new Error("Não foi possível abrir o arquivo.");
     return { url: assinado.signedUrl as string };
+  });
+
+// Excluir a inscrição e os arquivos dela. Só o Desenvolvedor do Sistema: o banco confere pelo papel protegido.
+// A linha sai primeiro; se a remoção dos arquivos falhar, o erro vai para o log e não desfaz a exclusão.
+export const excluirInscricao = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ candidaturaId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const cliente = context.supabase as unknown as SupabaseClient<any>;
+    const { data: linha, error } = await cliente
+      .from("candidaturas")
+      .delete()
+      .eq("id", data.candidaturaId)
+      .select("foto_caminho, curriculo_caminho")
+      .maybeSingle();
+    if (error) {
+      console.error("[inscricao] erro ao excluir a inscrição:", error);
+      throw new Error("Não foi possível excluir a inscrição.");
+    }
+    if (!linha) throw new Error("Inscrição não encontrada ou sem permissão para excluir.");
+
+    const registro = linha as { foto_caminho: string | null; curriculo_caminho: string | null };
+    if (registro.foto_caminho) {
+      const { error: erroFoto } = await cliente.storage.from(BUCKET_FOTOS).remove([registro.foto_caminho]);
+      if (erroFoto) console.error("[inscricao] inscrição excluída, mas a foto não foi removida:", erroFoto);
+    }
+    if (registro.curriculo_caminho) {
+      const { error: erroCurriculo } = await cliente.storage.from(BUCKET_CURRICULOS).remove([registro.curriculo_caminho]);
+      if (erroCurriculo) console.error("[inscricao] inscrição excluída, mas o currículo não foi removido:", erroCurriculo);
+    }
+    return { ok: true as const };
   });

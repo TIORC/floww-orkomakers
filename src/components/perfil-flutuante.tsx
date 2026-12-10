@@ -1,8 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 
-import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ModalBaterPonto } from "@/components/ponto/modal-bater-ponto";
 import { supabase } from "@/integrations/supabase/client";
 import { registrarAtividadeConta } from "@/lib/logs-do-sistema";
 import { useUsuarioLogado } from "@/hooks/use-usuario-logado";
@@ -45,7 +43,6 @@ export function PerfilFlutuante() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: usuario, isPending } = useUsuarioLogado();
-  const [pontoAberto, setPontoAberto] = useState(false);
 
   async function sair() {
     await registrarAtividadeConta("Saiu do sistema");
@@ -67,17 +64,6 @@ export function PerfilFlutuante() {
       className="fixed left-0 right-0 top-0 z-40 flex h-16 items-center justify-end gap-3 bg-background/70 pl-16 pr-3 backdrop-blur-md sm:gap-5 sm:px-6 lg:left-64 lg:pl-6"
     >
       <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-        {/* Pill de ponto: ainda sem ação, a funcionalidade vem depois. */}
-        <motion.button
-          type="button"
-          onClick={() => setPontoAberto(true)}
-          whileHover={{ y: -2, scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          transition={{ type: "spring", stiffness: 400, damping: 18 }}
-          className="shrink-0 rounded-full bg-yellow-400 px-4 py-2 text-sm font-bold text-black transition-colors hover:bg-yellow-300 focus-visible:outline-none sm:min-w-36 sm:px-8"
-        >
-          Bater Ponto
-        </motion.button>
         <div className="hidden items-center gap-4 md:flex">
           {ACOES_RAPIDAS.map(({ rotulo, icone: Icone, to }) => (
             <motion.button
@@ -97,7 +83,6 @@ export function PerfilFlutuante() {
         </div>
         <NotificacoesPainel />
       </div>
-      <ModalBaterPonto aberto={pontoAberto} aoMudarAberto={setPontoAberto} />
       <DropdownMenu>
         <DropdownMenuTrigger className="flex items-center gap-3 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-brand">
           <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-panel-active text-panel-text">

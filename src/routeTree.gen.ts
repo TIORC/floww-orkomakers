@@ -38,18 +38,19 @@ import { Route as PlanosDesenvolvimentoRouteImport } from './routes/planos-desen
 import { Route as ProcessosSeletivosRouteImport } from './routes/processos-seletivos'
 import { Route as ProgramacaoFeriasRouteImport } from './routes/programacao-ferias'
 import { Route as ReconhecimentosRouteImport } from './routes/reconhecimentos'
+import { Route as RelatorioDiscRouteImport } from './routes/relatorio-disc'
 import { Route as RelatorioFeriasRouteImport } from './routes/relatorio-ferias'
 import { Route as RelatoriosGeraisRouteImport } from './routes/relatorios-gerais'
 import { Route as Reunioes11RouteImport } from './routes/reunioes-1-1'
 import { Route as SetoresRouteImport } from './routes/setores'
 import { Route as SsoRouteImport } from './routes/sso'
 import { Route as SuperPesquisaRouteImport } from './routes/super-pesquisa'
+import { Route as TesteDiscRouteImport } from './routes/teste-disc'
 import { Route as VagasRouteImport } from './routes/vagas'
 import { Route as GamificacaoHistoricoRouteImport } from './routes/gamificacao.historico'
 import { Route as InscricaoVagaIdRouteImport } from './routes/inscricao.$vagaId'
 import { Route as PlanosDesenvolvimentoGestaoRouteImport } from './routes/planos-desenvolvimento.gestao'
 import { Route as ShopHistoricoRouteImport } from './routes/shop.historico'
-import { Route as InscricaoVagaIdDiscRouteImport } from './routes/inscricao_.$vagaId.disc'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -197,6 +198,11 @@ const ReconhecimentosRoute = ReconhecimentosRouteImport.update({
   path: '/reconhecimentos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RelatorioDiscRoute = RelatorioDiscRouteImport.update({
+  id: '/relatorio-disc',
+  path: '/relatorio-disc',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RelatorioFeriasRoute = RelatorioFeriasRouteImport.update({
   id: '/relatorio-ferias',
   path: '/relatorio-ferias',
@@ -227,6 +233,11 @@ const SuperPesquisaRoute = SuperPesquisaRouteImport.update({
   path: '/super-pesquisa',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TesteDiscRoute = TesteDiscRouteImport.update({
+  id: '/teste-disc',
+  path: '/teste-disc',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VagasRoute = VagasRouteImport.update({
   id: '/vagas',
   path: '/vagas',
@@ -251,11 +262,6 @@ const PlanosDesenvolvimentoGestaoRoute =
 const ShopHistoricoRoute = ShopHistoricoRouteImport.update({
   id: '/shop/historico',
   path: '/shop/historico',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InscricaoVagaIdDiscRoute = InscricaoVagaIdDiscRouteImport.update({
-  id: '/inscricao_/$vagaId/disc',
-  path: '/inscricao/$vagaId/disc',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -289,18 +295,19 @@ export interface FileRoutesByFullPath {
   '/processos-seletivos': typeof ProcessosSeletivosRoute
   '/programacao-ferias': typeof ProgramacaoFeriasRoute
   '/reconhecimentos': typeof ReconhecimentosRoute
+  '/relatorio-disc': typeof RelatorioDiscRoute
   '/relatorio-ferias': typeof RelatorioFeriasRoute
   '/relatorios-gerais': typeof RelatoriosGeraisRoute
   '/reunioes-1-1': typeof Reunioes11Route
   '/setores': typeof SetoresRoute
   '/sso': typeof SsoRoute
   '/super-pesquisa': typeof SuperPesquisaRoute
+  '/teste-disc': typeof TesteDiscRoute
   '/vagas': typeof VagasRoute
   '/gamificacao/historico': typeof GamificacaoHistoricoRoute
   '/inscricao/$vagaId': typeof InscricaoVagaIdRoute
   '/planos-desenvolvimento/gestao': typeof PlanosDesenvolvimentoGestaoRoute
   '/shop/historico': typeof ShopHistoricoRoute
-  '/inscricao/$vagaId/disc': typeof InscricaoVagaIdDiscRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -332,18 +339,19 @@ export interface FileRoutesByTo {
   '/processos-seletivos': typeof ProcessosSeletivosRoute
   '/programacao-ferias': typeof ProgramacaoFeriasRoute
   '/reconhecimentos': typeof ReconhecimentosRoute
+  '/relatorio-disc': typeof RelatorioDiscRoute
   '/relatorio-ferias': typeof RelatorioFeriasRoute
   '/relatorios-gerais': typeof RelatoriosGeraisRoute
   '/reunioes-1-1': typeof Reunioes11Route
   '/setores': typeof SetoresRoute
   '/sso': typeof SsoRoute
   '/super-pesquisa': typeof SuperPesquisaRoute
+  '/teste-disc': typeof TesteDiscRoute
   '/vagas': typeof VagasRoute
   '/gamificacao/historico': typeof GamificacaoHistoricoRoute
   '/inscricao/$vagaId': typeof InscricaoVagaIdRoute
   '/planos-desenvolvimento/gestao': typeof PlanosDesenvolvimentoGestaoRoute
   '/shop/historico': typeof ShopHistoricoRoute
-  '/inscricao/$vagaId/disc': typeof InscricaoVagaIdDiscRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -376,18 +384,19 @@ export interface FileRoutesById {
   '/processos-seletivos': typeof ProcessosSeletivosRoute
   '/programacao-ferias': typeof ProgramacaoFeriasRoute
   '/reconhecimentos': typeof ReconhecimentosRoute
+  '/relatorio-disc': typeof RelatorioDiscRoute
   '/relatorio-ferias': typeof RelatorioFeriasRoute
   '/relatorios-gerais': typeof RelatoriosGeraisRoute
   '/reunioes-1-1': typeof Reunioes11Route
   '/setores': typeof SetoresRoute
   '/sso': typeof SsoRoute
   '/super-pesquisa': typeof SuperPesquisaRoute
+  '/teste-disc': typeof TesteDiscRoute
   '/vagas': typeof VagasRoute
   '/gamificacao/historico': typeof GamificacaoHistoricoRoute
   '/inscricao/$vagaId': typeof InscricaoVagaIdRoute
   '/planos-desenvolvimento/gestao': typeof PlanosDesenvolvimentoGestaoRoute
   '/shop/historico': typeof ShopHistoricoRoute
-  '/inscricao_/$vagaId/disc': typeof InscricaoVagaIdDiscRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -421,18 +430,19 @@ export interface FileRouteTypes {
     | '/processos-seletivos'
     | '/programacao-ferias'
     | '/reconhecimentos'
+    | '/relatorio-disc'
     | '/relatorio-ferias'
     | '/relatorios-gerais'
     | '/reunioes-1-1'
     | '/setores'
     | '/sso'
     | '/super-pesquisa'
+    | '/teste-disc'
     | '/vagas'
     | '/gamificacao/historico'
     | '/inscricao/$vagaId'
     | '/planos-desenvolvimento/gestao'
     | '/shop/historico'
-    | '/inscricao/$vagaId/disc'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -464,18 +474,19 @@ export interface FileRouteTypes {
     | '/processos-seletivos'
     | '/programacao-ferias'
     | '/reconhecimentos'
+    | '/relatorio-disc'
     | '/relatorio-ferias'
     | '/relatorios-gerais'
     | '/reunioes-1-1'
     | '/setores'
     | '/sso'
     | '/super-pesquisa'
+    | '/teste-disc'
     | '/vagas'
     | '/gamificacao/historico'
     | '/inscricao/$vagaId'
     | '/planos-desenvolvimento/gestao'
     | '/shop/historico'
-    | '/inscricao/$vagaId/disc'
   id:
     | '__root__'
     | '/'
@@ -507,18 +518,19 @@ export interface FileRouteTypes {
     | '/processos-seletivos'
     | '/programacao-ferias'
     | '/reconhecimentos'
+    | '/relatorio-disc'
     | '/relatorio-ferias'
     | '/relatorios-gerais'
     | '/reunioes-1-1'
     | '/setores'
     | '/sso'
     | '/super-pesquisa'
+    | '/teste-disc'
     | '/vagas'
     | '/gamificacao/historico'
     | '/inscricao/$vagaId'
     | '/planos-desenvolvimento/gestao'
     | '/shop/historico'
-    | '/inscricao_/$vagaId/disc'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -551,16 +563,17 @@ export interface RootRouteChildren {
   ProcessosSeletivosRoute: typeof ProcessosSeletivosRoute
   ProgramacaoFeriasRoute: typeof ProgramacaoFeriasRoute
   ReconhecimentosRoute: typeof ReconhecimentosRoute
+  RelatorioDiscRoute: typeof RelatorioDiscRoute
   RelatorioFeriasRoute: typeof RelatorioFeriasRoute
   RelatoriosGeraisRoute: typeof RelatoriosGeraisRoute
   Reunioes11Route: typeof Reunioes11Route
   SetoresRoute: typeof SetoresRoute
   SsoRoute: typeof SsoRoute
   SuperPesquisaRoute: typeof SuperPesquisaRoute
+  TesteDiscRoute: typeof TesteDiscRoute
   VagasRoute: typeof VagasRoute
   InscricaoVagaIdRoute: typeof InscricaoVagaIdRoute
   ShopHistoricoRoute: typeof ShopHistoricoRoute
-  InscricaoVagaIdDiscRoute: typeof InscricaoVagaIdDiscRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -768,6 +781,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReconhecimentosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/relatorio-disc': {
+      id: '/relatorio-disc'
+      path: '/relatorio-disc'
+      fullPath: '/relatorio-disc'
+      preLoaderRoute: typeof RelatorioDiscRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/relatorio-ferias': {
       id: '/relatorio-ferias'
       path: '/relatorio-ferias'
@@ -810,6 +830,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuperPesquisaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/teste-disc': {
+      id: '/teste-disc'
+      path: '/teste-disc'
+      fullPath: '/teste-disc'
+      preLoaderRoute: typeof TesteDiscRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/vagas': {
       id: '/vagas'
       path: '/vagas'
@@ -843,13 +870,6 @@ declare module '@tanstack/react-router' {
       path: '/shop/historico'
       fullPath: '/shop/historico'
       preLoaderRoute: typeof ShopHistoricoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/inscricao_/$vagaId/disc': {
-      id: '/inscricao_/$vagaId/disc'
-      path: '/inscricao/$vagaId/disc'
-      fullPath: '/inscricao/$vagaId/disc'
-      preLoaderRoute: typeof InscricaoVagaIdDiscRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -910,16 +930,17 @@ const rootRouteChildren: RootRouteChildren = {
   ProcessosSeletivosRoute: ProcessosSeletivosRoute,
   ProgramacaoFeriasRoute: ProgramacaoFeriasRoute,
   ReconhecimentosRoute: ReconhecimentosRoute,
+  RelatorioDiscRoute: RelatorioDiscRoute,
   RelatorioFeriasRoute: RelatorioFeriasRoute,
   RelatoriosGeraisRoute: RelatoriosGeraisRoute,
   Reunioes11Route: Reunioes11Route,
   SetoresRoute: SetoresRoute,
   SsoRoute: SsoRoute,
   SuperPesquisaRoute: SuperPesquisaRoute,
+  TesteDiscRoute: TesteDiscRoute,
   VagasRoute: VagasRoute,
   InscricaoVagaIdRoute: InscricaoVagaIdRoute,
   ShopHistoricoRoute: ShopHistoricoRoute,
-  InscricaoVagaIdDiscRoute: InscricaoVagaIdDiscRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
