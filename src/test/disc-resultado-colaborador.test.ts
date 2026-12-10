@@ -34,6 +34,8 @@ beforeAll(async () => {
   await db.exec(readFileSync(new URL("../../supabase/migrations/20261130000004_candidaturas_inscricao.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../../supabase/migrations/20261130000005_candidaturas_foto_nascimento.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../../supabase/migrations/20261209000002_inscricao_disc_obrigatorio.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../../supabase/migrations/20261209000004_disc_antes_do_envio.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../../supabase/migrations/20261210000003_disc_identidade_nome_nascimento.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../../supabase/migrations/20261203000002_colaboradores_perfil_disc.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../../supabase/migrations/20261210000001_disc_resultado_colaborador.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../../supabase/migrations/20261210000002_disc_perfis_resultado.sql", import.meta.url), "utf8"));
@@ -50,6 +52,22 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db?.close();
+});
+
+describe("identificação da mesma pessoa no DISC", () => {
+  it("e-mail compartilhado com outra pessoa não traz o resultado dela", async () => {
+    const r = await db.query<{ c: string | null }>(
+      "SELECT public.buscar_codigo_disc_anterior(null, 'Outra Pessoa', '1990-01-01', 'carla@orcoma.com.br', '') AS c",
+    );
+    expect(r.rows[0]?.c).toBeNull();
+  });
+
+  it("mesmo nome e data de nascimento trazem o resultado anterior, mesmo com outro e-mail", async () => {
+    const r = await db.query<{ c: string | null }>(
+      "SELECT public.buscar_codigo_disc_anterior(null, 'Carla', '2000-01-01', 'outro@orcoma.com.br', '') AS c",
+    );
+    expect(r.rows[0]?.c).toBe(codigoCarlaInscricao);
+  });
 });
 
 describe("teste DISC do colaborador", () => {
