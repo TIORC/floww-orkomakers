@@ -6,7 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import TesteDisc from "@/components/inscricao/teste-disc";
 import { RelatorioDisc } from "@/components/disc/relatorio-disc";
 import { PainelSidebar } from "@/components/painel/painel-sidebar";
-import { PERFIS_DISC, TONS_DISC, type PerfilDisc } from "@/components/processos-seletivos/perfis-disc";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { BadgePerfil } from "@/components/disc/badge-perfil-disc";
 import { useUsuarioLogado } from "@/hooks/use-usuario-logado";
 import { supabase } from "@/integrations/supabase/client";
 import { decodeCode } from "@/lib/disc/disc-core";
@@ -19,47 +20,6 @@ export const Route = createFileRoute("/teste-disc")({
   head: () => ({ meta: [{ title: "Teste DISC — Orcoma Orkomakers" }] }),
   component: TesteDiscPage,
 });
-
-// Cores 3D de cada perfil: cor clara (brilho), cor principal e cor escura (sombra da borda).
-const CORES_3D: Record<PerfilDisc, { clara: string; base: string; escura: string }> = {
-  Comunicador: { clara: "#fde68a", base: "#fbbf24", escura: "#b45309" },
-  Executor: { clara: "#fca5a5", base: "#ef4444", escura: "#991b1b" },
-  Analista: { clara: "#93c5fd", base: "#2563eb", escura: "#1e3a8a" },
-  Planejador: { clara: "#6ee7b7", base: "#10b981", escura: "#065f46" },
-};
-
-// Círculo 3D com a letra do perfil (E, P, A, C) na cor do perfil.
-function BadgePerfil({ perfil, rotulo }: { perfil: PerfilDisc; rotulo: string }) {
-  const letra = PERFIS_DISC.find((p) => p.valor === perfil)?.atalho ?? "";
-  const cor = CORES_3D[perfil];
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <span
-        aria-label={perfil}
-        className="relative flex size-28 items-center justify-center overflow-hidden rounded-full"
-        style={{
-          background: `radial-gradient(circle at 32% 26%, ${cor.clara} 0%, ${cor.base} 45%, ${cor.escura} 100%)`,
-          boxShadow:
-            "inset 0 -8px 14px rgba(0,0,0,0.35), inset 0 6px 10px rgba(255,255,255,0.35), 0 12px 24px rgba(0,0,0,0.55), 0 0 0 5px rgba(255,255,255,0.12)",
-        }}
-      >
-        {/* Brilho de vidro no topo */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute left-[14%] top-[8%] h-[38%] w-[60%] rounded-full"
-          style={{ background: "linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0))" }}
-        />
-        <span
-          className="relative text-5xl font-black text-white"
-          style={{ textShadow: "0 3px 0 rgba(0,0,0,0.25), 0 6px 12px rgba(0,0,0,0.45)" }}
-        >
-          {letra}
-        </span>
-      </span>
-      <span className="text-xs font-semibold uppercase tracking-wide text-white/70">{rotulo}</span>
-    </div>
-  );
-}
 
 // Código do DISC de quem está logado (null se ainda não fez o teste).
 async function buscarMeuResultado(): Promise<string | null> {
@@ -148,13 +108,9 @@ function TesteDiscPage() {
                 <RelatorioDisc doc={decodeCode(codigo)} visaoCandidato />
               </div>
             </div>
-          ) : fazendoTeste ? (
-            <div className="mt-6 overflow-hidden rounded-2xl bg-white text-slate-900">
-              <TesteDisc nomeCandidato={usuario?.nomeCompleto ?? ""} salvarResultado={salvarResultado} />
-            </div>
           ) : (
             <div className="mt-6 grid justify-items-start gap-4">
-              <p className="text-sm text-white/80">
+              <p className="justify-self-center text-center text-sm text-white/80">
                 Você ainda não realizou o teste DISC. São três etapas curtas, em torno de 10 a 15 minutos. Depois de
                 concluir, o resultado fica registrado e não é possível refazer o teste.
               </p>
@@ -162,7 +118,7 @@ function TesteDiscPage() {
                 type="button"
                 onClick={() => setFazendoTeste(true)}
                 disabled={!usuario}
-                className="rounded-lg bg-emerald-600 px-6 py-3 font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
+                className="justify-self-center rounded-lg bg-emerald-600 px-6 py-3 font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
               >
                 Realizar Teste DISC!
               </button>
@@ -170,6 +126,13 @@ function TesteDiscPage() {
           )}
         </section>
       </main>
+
+      <Dialog open={fazendoTeste} onOpenChange={setFazendoTeste}>
+        <DialogContent className="flex h-[95vh] max-h-[95vh] w-[98vw] max-w-none flex-col gap-0 overflow-y-auto bg-white p-0 text-slate-900">
+          <DialogTitle className="sr-only">Teste DISC</DialogTitle>
+          <TesteDisc nomeCandidato={usuario?.nomeCompleto ?? ""} salvarResultado={salvarResultado} />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { EmailCandidatoDialog, etapaTemEmail, type DadosEntrevistaEmail, type EtapaComEmail } from "@/components/processos-seletivos/email-candidato-dialog";
 import { enviarEmailCandidato } from "@/lib/emails.functions";
 import { excluirInscricao, gerarLinkAnexo } from "@/lib/inscricao.functions";
+import { desfazerContratacao, salvarAcompanhamentoCandidatura } from "@/lib/contratacao.functions";
 import { podeExcluirCandidaturas, useUsuarioLogado } from "@/hooks/use-usuario-logado";
 import { RelatorioDisc } from "@/components/disc/relatorio-disc";
 import { computeReport, decodeCode, type DocDisc } from "@/lib/disc/disc-core";
@@ -91,7 +92,7 @@ type Vaga = {
 const MOTIVOS_REPROVACAO = ["Não compareceu", "Desistência da vaga", "Não atendeu aos requisitos técnicos", "Perfil DISC incompatível com a vaga", "Não passou na entrevista", "Outro"] as const;
 type MotivoReprovacao = (typeof MOTIVOS_REPROVACAO)[number];
 // Dados que vêm da inscrição (banco).
-type Candidatura = { id: string; nome: string; endereco: string; bairro: string; cidade: string; cep: string; softSkills: string; hardSkills: string; telefone: string; email: string; dataNascimento: string; data: string; temCurriculo: boolean; motivacao: string; experienciaNaArea: boolean | null; tempoExperiencia: string; descricaoExperiencia: string; autorizaArmazenamento: boolean; perfilDisc: string; discCodigo: string | null };
+type Candidatura = { id: string; nome: string; endereco: string; bairro: string; cidade: string; cep: string; softSkills: string; hardSkills: string; telefone: string; email: string; dataNascimento: string; data: string; temCurriculo: boolean; motivacao: string; experienciaNaArea: boolean | null; tempoExperiencia: string; descricaoExperiencia: string; autorizaArmazenamento: boolean; perfilDisc: string; discCodigo: string | null; etapaSalva: Etapa; acompanhamentoSalvo: Partial<Acompanhamento> };
 // Etapa e observações ainda ficam só nesta tela (não são gravadas no banco).
 type Entrevista = { local: string; data: string; horario: string; levar: string; mensagem: string };
 const MENSAGEM_BOA_SORTE = "Desejamos uma ótima entrevista! Fique tranquilo(a), queremos conhecer você melhor. Boa sorte!";
@@ -128,7 +129,7 @@ async function listarVagasProcessos(): Promise<Vaga[]> {
     .order("criado_em", { ascending: false });
   if (error) throw error;
 
-  const { data: inscricoes, error: erroInscricoes } = await db.from("candidaturas").select("vaga_id");
+  const { data: inscricoes, error: erroInscricoes } = await db.from("candidaturas").select("vaga_id").not("disc_concluido_em", "is", null);
   if (erroInscricoes) throw erroInscricoes;
   const contagem = new Map<string, number>();
   for (const inscricao of (inscricoes ?? []) as { vaga_id: string }[]) {
@@ -166,13 +167,13 @@ async function listarVagasProcessos(): Promise<Vaga[]> {
 async function listarCandidaturas(vagaId: string): Promise<Candidatura[]> {
   const { data, error } = await db
     .from("candidaturas")
-    .select("id, nome, endereco, bairro, cidade, cep, soft_skills, hard_skills, telefone, email, data_nascimento, criado_em, curriculo_caminho, motivacao, experiencia_na_area, tempo_experiencia, descricao_experiencia, autoriza_armazenamento, perfil_disc, disc_codigo")
+    .select("id, nome, endereco, bairro, cidade, cep, soft_skills, hard_skills, telefone, email, data_nascimento, criado_em, curriculo_caminho, motivacao, experiencia_na_area, tempo_experiencia, descricao_experiencia, autoriza_armazenamento, perfil_disc, disc_codigo, etapa, acompanhamento")
     .eq("vaga_id", vagaId)
     // Só entra no processo quem concluiu o teste DISC.
     .not("disc_concluido_em", "is", null)
     .order("criado_em", { ascending: false });
   if (error) throw error;
-  return ((data ?? []) as { id: string; nome: string; endereco: string | null; bairro: string | null; cidade: string | null; cep: string | null; soft_skills: string | null; hard_skills: string | null; telefone: string | null; email: string | null; data_nascimento: string | null; criado_em: string; curriculo_caminho: string | null; motivacao: string | null; experiencia_na_area: boolean | null; tempo_experiencia: string | null; descricao_experiencia: string | null; autoriza_armazenamento: boolean | null; perfil_disc: string | null; disc_codigo: string | null }[]).map((linha) => ({
+  return ((data ?? []) as { id: string; nome: string; endereco: string | null; bairro: string | null; cidade: string | null; cep: string | null; soft_skills: string | null; hard_skills: string | null; telefone: string | null; email: string | null; data_nascimento: string | null; criado_em: string; curriculo_caminho: string | null; motivacao: string | null; experiencia_na_area: boolean | null; tempo_experiencia: string | null; descricao_experiencia: string | null; autoriza_armazenamento: boolean | null; perfil_disc: string | null; disc_codigo: string | null; etapa: string | null; acompanhamento: Partial<Acompanhamento> | null }[]).map((linha) => ({
     id: linha.id,
     nome: linha.nome,
     endereco: linha.endereco ?? "",
@@ -193,6 +194,8 @@ async function listarCandidaturas(vagaId: string): Promise<Candidatura[]> {
     autorizaArmazenamento: linha.autoriza_armazenamento === true,
     perfilDisc: linha.perfil_disc ?? "",
     discCodigo: linha.disc_codigo ?? null,
+    etapaSalva: (linha.etapa ?? "Novos") as Etapa,
+    acompanhamentoSalvo: linha.acompanhamento ?? {},
   }));
 }
 
@@ -322,14 +325,20 @@ function ProcessosPage() {
     enabled: Boolean(vagaSelecionadaId),
   });
 
-  const pessoas: Pessoa[] = (candidaturasQuery.data ?? []).map((candidatura) => ({
-    ...candidatura,
-    etapa: acompanhamento[candidatura.id]?.etapa ?? "Novos",
-    observacoes: acompanhamento[candidatura.id]?.observacoes ?? "",
-    entrevista: acompanhamento[candidatura.id]?.entrevista,
-    motivo: acompanhamento[candidatura.id]?.motivo,
-    justificativa: acompanhamento[candidatura.id]?.justificativa,
-  }));
+  const pessoas: Pessoa[] = (candidaturasQuery.data ?? []).map((candidatura) => {
+    // Enquanto uma alteração está sendo gravada, vale o valor da tela; depois, o valor do banco.
+    const local = acompanhamento[candidatura.id];
+    // Dados em cache de antes da alteração podem não ter estes campos.
+    const salvo: Partial<Acompanhamento> = candidatura.acompanhamentoSalvo ?? {};
+    return {
+      ...candidatura,
+      etapa: local?.etapa ?? candidatura.etapaSalva ?? "Novos",
+      observacoes: local ? (local.observacoes ?? "") : (salvo.observacoes ?? ""),
+      entrevista: local ? local.entrevista : salvo.entrevista,
+      motivo: local ? local.motivo : salvo.motivo,
+      justificativa: local ? local.justificativa : salvo.justificativa,
+    };
+  });
   const pessoaAtiva = pessoas.find((pessoa) => pessoa.id === pessoaAtivaId) ?? null;
 
   const filtradas = useMemo(
@@ -379,21 +388,94 @@ function ProcessosPage() {
   });
 
   function atualizarAcompanhamento(id: string, mudanca: Partial<Acompanhamento>) {
-    setAcompanhamento((atual) => ({ ...atual, [id]: { etapa: "Novos", observacoes: "", ...atual[id], ...mudanca } }));
+    const base = pessoas.find((pessoa) => pessoa.id === id);
+    setAcompanhamento((atual) => ({
+      ...atual,
+      [id]: {
+        etapa: base?.etapa ?? "Novos",
+        observacoes: base?.observacoes ?? "",
+        entrevista: base?.entrevista,
+        motivo: base?.motivo,
+        justificativa: base?.justificativa,
+        ...atual[id],
+        ...mudanca,
+      },
+    }));
+  }
+
+  // Tira a alteração provisória da tela: a partir daqui vale o que está no banco.
+  function soltarAlteracao(id: string) {
+    setAcompanhamento((atual) => {
+      const resto = { ...atual };
+      delete resto[id];
+      return resto;
+    });
+  }
+
+  const salvarProcesso = useMutation({
+    mutationFn: (dados: { id: string; etapa: Etapa; acompanhamento: Omit<Acompanhamento, "etapa"> }) =>
+      salvarAcompanhamentoCandidatura({
+        data: { candidaturaId: dados.id, etapa: dados.etapa, acompanhamento: dados.acompanhamento },
+      }),
+    onSuccess: async (resultado, dados) => {
+      await queryClient.invalidateQueries({ queryKey: ["processos-candidaturas"] });
+      soltarAlteracao(dados.id);
+      const contratacao = resultado.contratacao;
+      if (contratacao) {
+        toast.success(
+          `${contratacao.perfilCriado ? "Perfil de colaborador criado" : "Perfil já existia"}; ${
+            contratacao.contaCriada ? "conta criada sem senha" : "conta já existia"
+          }.`,
+        );
+      }
+    },
+    onError: (erro, dados) => {
+      soltarAlteracao(dados.id);
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível salvar a etapa.");
+    },
+  });
+
+  const desfazer = useMutation({
+    mutationFn: (candidaturaId: string) => desfazerContratacao({ data: { candidaturaId } }),
+    onSuccess: async (resultado, candidaturaId) => {
+      await queryClient.invalidateQueries({ queryKey: ["processos-candidaturas"] });
+      soltarAlteracao(candidaturaId);
+      toast.success(resultado.removido ? "Contratação desfeita." : "Não havia perfil criado para este candidato.");
+    },
+    onError: (erro) => toast.error(erro instanceof Error ? erro.message : "Não foi possível desfazer a contratação."),
+  });
+
+  // Atualiza a tela e grava no banco, com o valor final da etapa e do acompanhamento.
+  function gravarEtapa(id: string, mudanca: Partial<Acompanhamento>) {
+    const atual = pessoas.find((pessoa) => pessoa.id === id);
+    if (!atual) return;
+    const novo = { ...atual, ...mudanca };
+    atualizarAcompanhamento(id, mudanca);
+    salvarProcesso.mutate({
+      id,
+      etapa: novo.etapa,
+      acompanhamento: {
+        observacoes: novo.observacoes,
+        entrevista: novo.entrevista,
+        motivo: novo.motivo,
+        justificativa: novo.justificativa,
+      },
+    });
   }
 
   function moverPessoa(id: string, etapa: Etapa) {
+    const atual = pessoas.find((pessoa) => pessoa.id === id);
     if (etapa === "Reprovado") {
       setReprovando({ id, motivo: "", justificativa: "" });
       return;
     }
     if (etapa === "Entrevista") {
-      if (acompanhamento[id]?.etapa === "Entrevista") return;
-      setEntrevistando({ id, dados: acompanhamento[id]?.entrevista ?? ENTREVISTA_VAZIA });
+      if (atual?.etapa === "Entrevista") return;
+      setEntrevistando({ id, dados: atual?.entrevista ?? ENTREVISTA_VAZIA });
       return;
     }
-    if (acompanhamento[id]?.etapa === etapa || (!acompanhamento[id] && etapa === "Novos")) return;
-    atualizarAcompanhamento(id, { etapa, motivo: undefined, justificativa: undefined });
+    if (atual?.etapa === etapa) return;
+    gravarEtapa(id, { etapa, motivo: undefined, justificativa: undefined });
     if (etapaTemEmail(etapa)) setEmailando({ id, etapa });
   }
 
@@ -421,14 +503,14 @@ function ProcessosPage() {
     if (!entrevistando) return;
     const { dados } = entrevistando;
     if (!dados.local.trim() || !dados.data || !dados.horario) return;
-    atualizarAcompanhamento(entrevistando.id, { etapa: "Entrevista", motivo: undefined, justificativa: undefined, entrevista: { ...dados, local: dados.local.trim(), levar: dados.levar.trim(), mensagem: dados.mensagem.trim() } });
+    gravarEtapa(entrevistando.id, { etapa: "Entrevista", motivo: undefined, justificativa: undefined, entrevista: { ...dados, local: dados.local.trim(), levar: dados.levar.trim(), mensagem: dados.mensagem.trim() } });
     setEmailando({ id: entrevistando.id, etapa: "Entrevista", entrevista: { ...dados, local: dados.local.trim(), levar: dados.levar.trim(), mensagem: dados.mensagem.trim() } });
     setEntrevistando(null);
   }
 
   function confirmarReprovacao() {
     if (!reprovando || !reprovando.motivo || !reprovando.justificativa.trim()) return;
-    atualizarAcompanhamento(reprovando.id, { etapa: "Reprovado", motivo: reprovando.motivo, justificativa: reprovando.justificativa.trim() });
+    gravarEtapa(reprovando.id, { etapa: "Reprovado", motivo: reprovando.motivo, justificativa: reprovando.justificativa.trim() });
     setEmailando({ id: reprovando.id, etapa: "Reprovado" });
     setReprovando(null);
   }
@@ -482,7 +564,7 @@ function ProcessosPage() {
       <section className="space-y-3 border-b border-border py-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Dados pessoais</h3><dl className="grid grid-cols-2 gap-4 text-sm"><div><dt className="text-xs text-panel-label">Nascimento</dt><dd className="font-semibold">{pessoaAtiva.dataNascimento}</dd></div><div><dt className="text-xs text-panel-label">Idade</dt><dd className="font-semibold">{idadeDe(pessoaAtiva.dataNascimento)}</dd></div><div className="col-span-2"><dt className="text-xs text-panel-label">Endereço</dt><dd className="font-semibold">{pessoaAtiva.endereco || "—"}</dd></div><div><dt className="text-xs text-panel-label">Bairro</dt><dd className="font-semibold">{pessoaAtiva.bairro || "—"}</dd></div><div><dt className="text-xs text-panel-label">Cidade</dt><dd className="font-semibold">{pessoaAtiva.cidade || "—"}</dd></div><div><dt className="text-xs text-panel-label">CEP</dt><dd className="font-semibold">{pessoaAtiva.cep || "—"}</dd></div></dl></section>
       <section className="space-y-4 border-b border-border py-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Informações de seleção</h3><div className="space-y-1"><p className="text-xs text-panel-label">Objetivo profissional</p><p className="whitespace-pre-wrap text-sm font-semibold">{pessoaAtiva.motivacao || "Não respondido"}</p></div><div className="space-y-1"><p className="text-xs text-panel-label">Soft skills</p><p className="whitespace-pre-wrap text-sm font-semibold">{pessoaAtiva.softSkills || "Não informado"}</p></div><div className="space-y-1"><p className="text-xs text-panel-label">Hard skills</p><p className="whitespace-pre-wrap text-sm font-semibold">{pessoaAtiva.hardSkills || "Não informado"}</p></div><div className="space-y-1"><p className="text-xs text-panel-label">Experiência na área</p><p className="text-sm font-semibold">{pessoaAtiva.experienciaNaArea === null ? "Não respondido" : pessoaAtiva.experienciaNaArea ? `Sim, ${pessoaAtiva.tempoExperiencia || "tempo não informado"}` : "Não"}</p>{pessoaAtiva.descricaoExperiencia ? <p className="whitespace-pre-wrap text-sm">{pessoaAtiva.descricaoExperiencia}</p> : null}</div><dl className="grid grid-cols-2 gap-4 text-sm"><div><dt className="text-xs text-panel-label">Teste DISC</dt><dd className="font-semibold"><ResumoDisc codigo={pessoaAtiva.discCodigo} aoVer={() => setVerDisc(true)} /></dd></div><div><dt className="text-xs text-panel-label">Guardar dados para futuras entrevistas</dt><dd className="font-semibold">{pessoaAtiva.autorizaArmazenamento ? "Sim" : "Não"}</dd></div></dl></section>
       <section className="space-y-3 border-b border-border py-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Arquivos</h3>{pessoaAtiva.temCurriculo ? <button type="button" onClick={() => abrirCurriculo(pessoaAtiva.id)} className="flex items-center gap-3 text-left text-sm text-brand underline"><FileText className="size-4"/>Abrir currículo</button> : <p className="flex items-center gap-3 text-sm text-panel-label"><FileText className="size-4"/>Sem currículo enviado</p>}</section>
-      <section className="space-y-4 pt-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Acompanhamento</h3><div><label htmlFor="etapa" className="mb-2 block text-xs text-panel-label">Etapa atual</label><select id="etapa" value={pessoaAtiva.etapa} onChange={e => moverPessoa(pessoaAtiva.id, e.target.value as Etapa)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">{ETAPAS.map(e => <option key={e}>{e}</option>)}</select></div>{pessoaAtiva.etapa === "Entrevista" && pessoaAtiva.entrevista && <div className="space-y-1 rounded-lg border border-brand/40 bg-brand/5 p-3 text-sm"><p className="font-semibold text-brand">Entrevista: {formatarDataIso(pessoaAtiva.entrevista.data)} às {pessoaAtiva.entrevista.horario}</p><p>Local: {pessoaAtiva.entrevista.local}</p>{pessoaAtiva.entrevista.levar ? <p className="whitespace-pre-wrap">Levar: {pessoaAtiva.entrevista.levar}</p> : null}<button type="button" onClick={() => setEntrevistando({ id: pessoaAtiva.id, dados: pessoaAtiva.entrevista ?? ENTREVISTA_VAZIA })} className="pt-1 text-xs font-semibold text-brand underline">Editar dados da entrevista</button></div>}{pessoaAtiva.etapa === "Reprovado" && pessoaAtiva.motivo && <div className="rounded-lg border border-red-500/40 bg-red-500/5 p-3 text-sm"><p className="font-semibold text-red-500">Motivo: {pessoaAtiva.motivo}</p><p className="mt-1 whitespace-pre-wrap">{pessoaAtiva.justificativa}</p></div>}<div><label htmlFor="observacoes" className="mb-2 block text-xs text-panel-label">Observações</label><Textarea id="observacoes" rows={5} placeholder="Adicione observações sobre este candidato..." value={pessoaAtiva.observacoes} onChange={e => atualizarAcompanhamento(pessoaAtiva.id, { observacoes: e.target.value })}/></div></section>
+      <section className="space-y-4 pt-6"><h3 className="text-sm font-bold uppercase tracking-wide text-brand">Acompanhamento</h3><div><label htmlFor="etapa" className="mb-2 block text-xs text-panel-label">Etapa atual</label><select id="etapa" value={pessoaAtiva.etapa} onChange={e => moverPessoa(pessoaAtiva.id, e.target.value as Etapa)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">{ETAPAS.map(e => <option key={e}>{e}</option>)}</select></div>{pessoaAtiva.etapa === "Entrevista" && pessoaAtiva.entrevista && <div className="space-y-1 rounded-lg border border-brand/40 bg-brand/5 p-3 text-sm"><p className="font-semibold text-brand">Entrevista: {formatarDataIso(pessoaAtiva.entrevista.data)} às {pessoaAtiva.entrevista.horario}</p><p>Local: {pessoaAtiva.entrevista.local}</p>{pessoaAtiva.entrevista.levar ? <p className="whitespace-pre-wrap">Levar: {pessoaAtiva.entrevista.levar}</p> : null}<button type="button" onClick={() => setEntrevistando({ id: pessoaAtiva.id, dados: pessoaAtiva.entrevista ?? ENTREVISTA_VAZIA })} className="pt-1 text-xs font-semibold text-brand underline">Editar dados da entrevista</button></div>}{pessoaAtiva.etapa === "Reprovado" && pessoaAtiva.motivo && <div className="rounded-lg border border-red-500/40 bg-red-500/5 p-3 text-sm"><p className="font-semibold text-red-500">Motivo: {pessoaAtiva.motivo}</p><p className="mt-1 whitespace-pre-wrap">{pessoaAtiva.justificativa}</p></div>}{pessoaAtiva.etapa === "Contratado" && <div className="rounded-lg border border-amber-400/40 bg-amber-400/5 p-3 text-sm"><p className="font-semibold text-amber-400">Perfil e conta criados sem senha.</p><button type="button" onClick={() => desfazer.mutate(pessoaAtiva.id)} disabled={desfazer.isPending} className="pt-1 text-xs font-semibold text-red-400 underline disabled:opacity-40">Desfazer contratação</button></div>}<div><label htmlFor="observacoes" className="mb-2 block text-xs text-panel-label">Observações</label><Textarea id="observacoes" rows={5} placeholder="Adicione observações sobre este candidato..." value={pessoaAtiva.observacoes} onChange={e => atualizarAcompanhamento(pessoaAtiva.id, { observacoes: e.target.value })} onBlur={e => gravarEtapa(pessoaAtiva.id, { observacoes: e.target.value })}/></div></section>
     {podeExcluirCandidaturas(usuario) ? <section className="pt-6"><button type="button" disabled={excluirCandidatura.isPending} onClick={() => { if (window.confirm(`Excluir a inscrição de ${pessoaAtiva.nome}? A ficha, a foto e o currículo serão apagados. Essa ação não pode ser desfeita.`)) excluirCandidatura.mutate(pessoaAtiva.id); }} className="rounded-md border border-destructive px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">{excluirCandidatura.isPending ? "Excluindo..." : "Excluir inscrição"}</button></section> : null}
     </div>}</SheetContent></Sheet>
     {entrevistando && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="presentation"><div role="dialog" aria-modal="true" aria-labelledby="entrevista-titulo" className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-panel-active bg-panel p-5 shadow-2xl"><h2 id="entrevista-titulo" className="font-display text-xl font-semibold text-white">Agendar entrevista</h2><p className="mt-1 text-sm text-white/80">Informe os dados da entrevista com <strong>{pessoas.find(p => p.id === entrevistando.id)?.nome}</strong>.</p>
