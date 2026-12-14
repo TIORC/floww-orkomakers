@@ -22,6 +22,7 @@ import { excluirInscricao, gerarLinkAnexo } from "@/lib/inscricao.functions";
 import { desfazerContratacao, salvarAcompanhamentoCandidatura } from "@/lib/contratacao.functions";
 import { podeExcluirCandidaturas, useUsuarioLogado } from "@/hooks/use-usuario-logado";
 import { RelatorioDisc } from "@/components/disc/relatorio-disc";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { computeReport, decodeCode, type DocDisc } from "@/lib/disc/disc-core";
 
 export const Route = createFileRoute("/processos-seletivos")({ component: ProcessosPage });
@@ -103,6 +104,17 @@ type Acompanhamento = { etapa: Etapa; observacoes: string; entrevista?: Entrevis
 type Pessoa = Candidatura & Acompanhamento;
 
 const db = supabase as unknown as SupabaseClient<any>;
+
+type ContratadoInfo = {
+  id: string;
+  nome: string;
+  email: string;
+  cargo: string;
+  setor: string;
+  perfilDisc: string;
+  perfilCriado: boolean;
+  contaCriada: boolean;
+};
 
 function texto(valor: unknown) {
   return typeof valor === "string" ? valor : "";
@@ -315,6 +327,7 @@ function ProcessosPage() {
   const [enviandoEmail, setEnviandoEmail] = useState(false);
   const [reprovando, setReprovando] = useState<{ id: string; motivo: MotivoReprovacao | ""; justificativa: string } | null>(null);
   const [verDisc, setVerDisc] = useState(false);
+  const [contratado, setContratado] = useState<ContratadoInfo | null>(null);
 
   const vagasQuery = useQuery({ queryKey: ["processos-vagas"], queryFn: listarVagasProcessos });
   const vagas = vagasQuery.data ?? [];
@@ -422,11 +435,19 @@ function ProcessosPage() {
       soltarAlteracao(dados.id);
       const contratacao = resultado.contratacao;
       if (contratacao) {
-        toast.success(
-          `${contratacao.perfilCriado ? "Perfil de colaborador criado" : "Perfil já existia"}; ${
-            contratacao.contaCriada ? "conta criada sem senha" : "conta já existia"
-          }.`,
-        );
+        const pessoa = (candidaturasQuery.data ?? []).find((candidato) => candidato.id === dados.id);
+        if (pessoa) {
+          setContratado({
+            id: pessoa.id,
+            nome: pessoa.nome,
+            email: pessoa.email,
+            cargo: vagaSelecionada?.cargo ?? "",
+            setor: vagaSelecionada?.setor ?? "",
+            perfilDisc: pessoa.perfilDisc,
+            perfilCriado: contratacao.perfilCriado,
+            contaCriada: contratacao.contaCriada,
+          });
+        }
       }
     },
     onError: (erro, dados) => {
@@ -524,7 +545,54 @@ function ProcessosPage() {
     }
   }
 
-  return <div className="flex min-h-screen w-full bg-background"><PainelSidebar /><main className="min-w-0 flex-1 px-4 pb-10 pt-24 sm:px-6 lg:px-10">
+  return <div className="flex min-h-screen w-full bg-background">{contratado ? (
+    <Dialog open onOpenChange={(aberto) => { if (!aberto) setContratado(null); }}>
+      <DialogContent className="border-panel-active bg-panel text-white sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Contratação concluída</DialogTitle>
+        </DialogHeader>
+        <dl className="grid grid-cols-[11rem_1fr] gap-x-4 gap-y-2 text-sm">
+          <dt className="text-white/60">Nome</dt>
+          <dd>{contratado.nome}</dd>
+          <dt className="text-white/60">E-mail</dt>
+          <dd className="break-all">{contratado.email}</dd>
+          <dt className="text-white/60">Cargo</dt>
+          <dd>{contratado.cargo || "—"}</dd>
+          <dt className="text-white/60">Setor</dt>
+          <dd>{contratado.setor || "—"}</dd>
+          <dt className="text-white/60">Perfil DISC</dt>
+          <dd>{contratado.perfilDisc || "Não definido"}</dd>
+          <dt className="text-white/60">Perfil de colaborador</dt>
+          <dd>{contratado.perfilCriado ? "Criado agora" : "Já existia"}</dd>
+          <dt className="text-white/60">Conta de acesso</dt>
+          <dd>{contratado.contaCriada ? "Criada, sem senha" : "Já existia"}</dd>
+          <dt className="text-white/60">Convite por e-mail</dt>
+          <dd>Não enviado</dd>
+        </dl>
+        <p className="text-sm text-white/70">
+          O primeiro acesso é feito depois, pelo convite de acesso do colaborador.
+        </p>
+        <div className="flex justify-between gap-2 pt-2">
+          {contratado.perfilCriado || contratado.contaCriada ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={desfazer.isPending}
+              onClick={() => {
+                desfazer.mutate(contratado.id);
+                setContratado(null);
+              }}
+            >
+              Desfazer contratação
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button type="button" onClick={() => setContratado(null)}>Fechar</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  ) : null}<PainelSidebar /><main className="min-w-0 flex-1 px-4 pb-10 pt-24 sm:px-6 lg:px-10">
     <Card className="min-h-[34rem] rounded-2xl shadow-sm"><CardContent className="p-6 sm:p-8">
       {vagaSelecionada ? <>
         <div className="mb-7 flex flex-wrap items-start justify-between gap-4">

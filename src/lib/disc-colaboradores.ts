@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PerfilDisc } from "@/components/processos-seletivos/perfis-disc";
 import { supabase } from "@/integrations/supabase/client";
 import { perfisDoCodigo } from "@/lib/disc/perfis-do-resultado";
+import { estaDesativado, estaDesligado } from "@/lib/desligamento";
 
 // A tipagem gerada do banco ainda não inclui colaboradores_importados nem as funções de DISC.
 const db = supabase as unknown as SupabaseClient<any>;
@@ -39,12 +40,13 @@ export async function listarColaboradoresDisc(): Promise<ColaboradorDisc[]> {
   for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
     const { data, error } = await db
       .from("colaboradores_importados")
-      .select("id, nome, nome_completo, email, departamento, cargo, cargo_visivel, situacao, perfil_disc, foto_url")
+      .select("id, nome, nome_completo, email, departamento, cargo, cargo_visivel, situacao, desligamento, ultimo_dia_trabalhado, perfil_disc, foto_url")
       .order("id", { ascending: true })
       .range(inicio, inicio + TAMANHO_PAGINA - 1);
     if (error) throw error;
     for (const l of data ?? []) {
-      if (String(l.situacao ?? "").toLowerCase().startsWith("desligad")) continue;
+      // Mesma regra das listas de ativos: desligados e desativados ficam de fora.
+      if (estaDesligado(l) || estaDesativado(l)) continue;
       linhas.push({
         id: l.id,
         nome: l.nome_completo || l.nome || "",
