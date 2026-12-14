@@ -275,6 +275,7 @@ export type Database = {
       }
       candidaturas: {
         Row: {
+          acompanhamento: NonNullable<Json>
           autoriza_armazenamento: boolean
           bairro: string | null
           cep: string | null
@@ -290,6 +291,7 @@ export type Database = {
           disc_concluido_em: string | null
           email: string | null
           endereco: string | null
+          etapa: string
           experiencia_na_area: boolean | null
           foto_caminho: string | null
           hard_skills: string | null
@@ -304,6 +306,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          acompanhamento?: NonNullable<Json>
           autoriza_armazenamento?: boolean
           bairro?: string | null
           cep?: string | null
@@ -319,6 +322,7 @@ export type Database = {
           disc_concluido_em?: string | null
           email?: string | null
           endereco?: string | null
+          etapa?: string
           experiencia_na_area?: boolean | null
           foto_caminho?: string | null
           hard_skills?: string | null
@@ -332,6 +336,7 @@ export type Database = {
           vaga_id: string
         }
         Update: {
+          acompanhamento?: NonNullable<Json>
           autoriza_armazenamento?: boolean
           bairro?: string | null
           cep?: string | null
@@ -347,6 +352,7 @@ export type Database = {
           disc_concluido_em?: string | null
           email?: string | null
           endereco?: string | null
+          etapa?: string
           experiencia_na_area?: boolean | null
           foto_caminho?: string | null
           hard_skills?: string | null
@@ -574,6 +580,7 @@ export type Database = {
           biografia: string
           cargo: string
           cargo_visivel: string
+          conta_criada_por_contratacao: boolean
           cpf: string
           criado_em: string
           data_admissao: string
@@ -600,6 +607,7 @@ export type Database = {
           nome_completo: string
           observacao_desligamento: string
           origem_cadastro: string
+          origem_candidatura_id: string | null
           ouvidor: boolean
           papel: string
           participa_gamificacao: string
@@ -619,6 +627,7 @@ export type Database = {
           biografia?: string
           cargo?: string
           cargo_visivel?: string
+          conta_criada_por_contratacao?: boolean
           cpf?: string
           criado_em?: string
           data_admissao?: string
@@ -645,6 +654,7 @@ export type Database = {
           nome_completo: string
           observacao_desligamento?: string
           origem_cadastro?: string
+          origem_candidatura_id?: string | null
           ouvidor?: boolean
           papel?: string
           participa_gamificacao?: string
@@ -663,6 +673,7 @@ export type Database = {
           biografia?: string
           cargo?: string
           cargo_visivel?: string
+          conta_criada_por_contratacao?: boolean
           cpf?: string
           criado_em?: string
           data_admissao?: string
@@ -689,6 +700,7 @@ export type Database = {
           nome_completo?: string
           observacao_desligamento?: string
           origem_cadastro?: string
+          origem_candidatura_id?: string | null
           ouvidor?: boolean
           papel?: string
           participa_gamificacao?: string
@@ -701,7 +713,15 @@ export type Database = {
           ultimo_dia_trabalhado?: string
           unidade?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "colaboradores_importados_origem_candidatura_id_fkey"
+            columns: ["origem_candidatura_id"]
+            isOneToOne: false
+            referencedRelation: "candidaturas"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       comunicado_confirmacoes: {
         Row: {
@@ -794,6 +814,31 @@ export type Database = {
           publico_tipo?: string
           publico_valores?: string[]
           titulo?: string
+        }
+        Relationships: []
+      }
+      disc_resultados_colaboradores: {
+        Row: {
+          codigo: string
+          concluido_em: string
+          email: string
+          perfil_principal: string | null
+          perfil_secundario: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          codigo: string
+          concluido_em?: string
+          email: string
+          perfil_principal?: string | null
+          perfil_secundario?: string | null
+        }
+        Update: {
+          codigo?: string
+          concluido_em?: string
+          email?: string
+          perfil_principal?: string | null
+          perfil_secundario?: string | null
         }
         Relationships: []
       }
@@ -1575,6 +1620,13 @@ export type Database = {
         Args: { p_bucket: string; p_nome: string }
         Returns: boolean
       }
+      codigos_disc_equipe: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          codigo: string
+          email: string
+        }[]
+      }
       consumir_limite_inscricao: {
         Args: { p_chave: string; p_janela: string; p_max: number }
         Returns: boolean
@@ -1657,6 +1709,7 @@ export type Database = {
         Args: { email_caller: string; evento_id: string; marcar: boolean }
         Returns: undefined
       }
+      meu_resultado_disc: { Args: Record<PropertyKey, never>; Returns: string }
       nomes_da_tabela_para_log: {
         Args: { p_tabela: string }
         Returns: string[]
@@ -1704,6 +1757,14 @@ export type Database = {
           p_vaga: string
         }
         Returns: string
+      }
+      registrar_meu_resultado_disc: {
+        Args: {
+          p_codigo: string
+          p_perfil_principal: string
+          p_perfil_secundario: string
+        }
+        Returns: boolean
       }
       registrar_resultado_disc: {
         Args: { p_codigo: string; p_id: string }
