@@ -17,7 +17,8 @@ import { StatusToggle } from "@/components/processos-seletivos/status-toggle";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { EmailCandidatoDialog, etapaTemEmail, type DadosEntrevistaEmail, type EtapaComEmail } from "@/components/processos-seletivos/email-candidato-dialog";
-import { enviarEmailCandidato } from "@/lib/emails.functions";
+import { enviarEmailCandidato, notificarLideresEntrevista } from "@/lib/emails.functions";
+import { listarLideres } from "@/lib/organograma-dados";
 import { excluirInscricao, gerarLinkAnexo } from "@/lib/inscricao.functions";
 import { desfazerContratacao, salvarAcompanhamentoCandidatura } from "@/lib/contratacao.functions";
 import { podeExcluirCandidaturas, useUsuarioLogado } from "@/hooks/use-usuario-logado";
@@ -95,7 +96,7 @@ type MotivoReprovacao = (typeof MOTIVOS_REPROVACAO)[number];
 // Dados que vêm da inscrição (banco).
 type Candidatura = { id: string; nome: string; endereco: string; bairro: string; cidade: string; cep: string; softSkills: string; hardSkills: string; telefone: string; email: string; dataNascimento: string; data: string; temCurriculo: boolean; motivacao: string; experienciaNaArea: boolean | null; tempoExperiencia: string; descricaoExperiencia: string; autorizaArmazenamento: boolean; perfilDisc: string; discCodigo: string | null; etapaSalva: Etapa; acompanhamentoSalvo: Partial<Acompanhamento> };
 // Etapa e observações ainda ficam só nesta tela (não são gravadas no banco).
-type Entrevista = { local: string; data: string; horario: string; levar: string; mensagem: string };
+type Entrevista = { local: string; data: string; horario: string; levar: string; mensagem: string; lideres?: string[] };
 const MENSAGEM_BOA_SORTE = "Desejamos uma ótima entrevista! Fique tranquilo(a), queremos conhecer você melhor. Boa sorte!";
 const ENTREVISTA_VAZIA: Entrevista = { local: "", data: "", horario: "", levar: "", mensagem: MENSAGEM_BOA_SORTE };
 const formatarDataIso = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "—");
@@ -330,6 +331,7 @@ function ProcessosPage() {
   const [contratado, setContratado] = useState<ContratadoInfo | null>(null);
 
   const vagasQuery = useQuery({ queryKey: ["processos-vagas"], queryFn: listarVagasProcessos });
+  const lideresQuery = useQuery({ queryKey: ["lideres-entrevista"], queryFn: listarLideres });
   const vagas = vagasQuery.data ?? [];
   const vagaSelecionada = vagas.find((vaga) => vaga.id === vagaSelecionadaId) ?? null;
   const candidaturasQuery = useQuery({
@@ -520,11 +522,40 @@ function ProcessosPage() {
     }
   }
 
+  const notificarLideres = useMutation({
+    mutationFn: (dados: {
+      referencia: string;
+      candidato: string;
+      cargo: string;
+      local: string;
+      data: string;
+      horario: string;
+      levar: string;
+      lideres: string[];
+    }) => notificarLideresEntrevista({ data: dados }),
+    onSuccess: (resultado) => toast.success(`E-mail enviado a ${resultado.enviados} de ${resultado.total} líder(es).`),
+    onError: () => toast.error("Não foi possível avisar os líderes por e-mail."),
+  });
+
   function confirmarEntrevista() {
     if (!entrevistando) return;
     const { dados } = entrevistando;
     if (!dados.local.trim() || !dados.data || !dados.horario) return;
     gravarEtapa(entrevistando.id, { etapa: "Entrevista", motivo: undefined, justificativa: undefined, entrevista: { ...dados, local: dados.local.trim(), levar: dados.levar.trim(), mensagem: dados.mensagem.trim() } });
+    const lideresMarcados = dados.lideres ?? [];
+    if (lideresMarcados.length > 0) {
+      const candidato = pessoas.find((pessoa) => pessoa.id === entrevistando.id);
+      notificarLideres.mutate({
+        referencia: entrevistando.id,
+        candidato: candidato?.nome ?? "Candidato",
+        cargo: vagaSelecionada?.cargo ?? "",
+        local: dados.local.trim(),
+        data: formatarDataIso(dados.data),
+        horario: dados.horario,
+        levar: dados.levar.trim(),
+        lideres: lideresMarcados,
+      });
+    }
     setEmailando({ id: entrevistando.id, etapa: "Entrevista", entrevista: { ...dados, local: dados.local.trim(), levar: dados.levar.trim(), mensagem: dados.mensagem.trim() } });
     setEntrevistando(null);
   }
@@ -646,6 +677,34 @@ function ProcessosPage() {
           <label className="grid gap-1.5 text-sm font-semibold text-white"><span>O que o participante precisa trazer</span><textarea rows={3} value={entrevistando.dados.levar} onChange={e => setEntrevistando({ ...entrevistando, dados: { ...entrevistando.dados, levar: e.target.value } })} maxLength={1000} placeholder="Ex.: documento com foto, currículo impresso, portfólio..." className="w-full rounded-lg border border-panel-active bg-background px-3 py-2 text-sm text-white outline-none placeholder:text-white/50 focus-visible:ring-2 focus-visible:ring-brand" /></label>
         </div>
         <div className="grid content-start gap-4">
+          <fieldset className="grid gap-2">
+            <legend className="text-sm font-semibold text-white">Líderes envolvidos (recebem o e-mail com a entrevista)</legend>
+            <div className="grid max-h-40 gap-1 overflow-y-auto rounded-lg border border-panel-active bg-background p-3">
+              {(lideresQuery.data ?? []).length === 0 ? <p className="text-xs text-white/60">Nenhum líder cadastrado.</p> : null}
+              {(lideresQuery.data ?? []).map((lider) => {
+                const marcados = entrevistando.dados.lideres ?? [];
+                return (
+                  <label key={lider.email} className="flex items-center gap-2 text-sm text-white">
+                    <input
+                      type="checkbox"
+                      checked={marcados.includes(lider.email)}
+                      onChange={(e) =>
+                        setEntrevistando({
+                          ...entrevistando,
+                          dados: {
+                            ...entrevistando.dados,
+                            lideres: e.target.checked ? [...marcados, lider.email] : marcados.filter((m) => m !== lider.email),
+                          },
+                        })
+                      }
+                    />
+                    <span>{lider.nome}</span>
+                    <span className="text-xs text-white/60">{lider.email}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
           <label className="grid gap-1.5 text-sm font-semibold text-white"><span>Mensagem para o participante</span><textarea rows={4} value={entrevistando.dados.mensagem} onChange={e => setEntrevistando({ ...entrevistando, dados: { ...entrevistando.dados, mensagem: e.target.value } })} maxLength={1000} className="w-full rounded-lg border border-panel-active bg-background px-3 py-2 text-sm text-white outline-none placeholder:text-white/50 focus-visible:ring-2 focus-visible:ring-brand" /></label>
           <p className="text-xs text-white/60">Já vem com uma mensagem de boa sorte; edite como preferir.</p>
         </div>

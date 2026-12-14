@@ -29,11 +29,13 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogsDoSistemaRouteImport } from './routes/logs-do-sistema'
 import { Route as MapeamentoRiscosPsicossociaisRouteImport } from './routes/mapeamento-riscos-psicossociais'
 import { Route as MeuPerfilRouteImport } from './routes/meu-perfil'
+import { Route as MinhaCarreiraRouteImport } from './routes/minha-carreira'
 import { Route as OrganogramaRouteImport } from './routes/organograma'
 import { Route as PesquisaDesligamentoRouteImport } from './routes/pesquisa-desligamento'
 import { Route as PesquisaEngajamentoRouteImport } from './routes/pesquisa-engajamento'
 import { Route as PesquisaRapidaRouteImport } from './routes/pesquisa-rapida'
 import { Route as PesquisaSatisfacaoRouteImport } from './routes/pesquisa-satisfacao'
+import { Route as PlanosCarreiraRouteImport } from './routes/planos-carreira'
 import { Route as PlanosDesenvolvimentoRouteImport } from './routes/planos-desenvolvimento'
 import { Route as ProcessosSeletivosRouteImport } from './routes/processos-seletivos'
 import { Route as ProgramacaoFeriasRouteImport } from './routes/programacao-ferias'
@@ -153,6 +155,11 @@ const MeuPerfilRoute = MeuPerfilRouteImport.update({
   path: '/meu-perfil',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MinhaCarreiraRoute = MinhaCarreiraRouteImport.update({
+  id: '/minha-carreira',
+  path: '/minha-carreira',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrganogramaRoute = OrganogramaRouteImport.update({
   id: '/organograma',
   path: '/organograma',
@@ -176,6 +183,11 @@ const PesquisaRapidaRoute = PesquisaRapidaRouteImport.update({
 const PesquisaSatisfacaoRoute = PesquisaSatisfacaoRouteImport.update({
   id: '/pesquisa-satisfacao',
   path: '/pesquisa-satisfacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlanosCarreiraRoute = PlanosCarreiraRouteImport.update({
+  id: '/planos-carreira',
+  path: '/planos-carreira',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlanosDesenvolvimentoRoute = PlanosDesenvolvimentoRouteImport.update({
@@ -286,11 +298,13 @@ export interface FileRoutesByFullPath {
   '/logs-do-sistema': typeof LogsDoSistemaRoute
   '/mapeamento-riscos-psicossociais': typeof MapeamentoRiscosPsicossociaisRoute
   '/meu-perfil': typeof MeuPerfilRoute
+  '/minha-carreira': typeof MinhaCarreiraRoute
   '/organograma': typeof OrganogramaRoute
   '/pesquisa-desligamento': typeof PesquisaDesligamentoRoute
   '/pesquisa-engajamento': typeof PesquisaEngajamentoRoute
   '/pesquisa-rapida': typeof PesquisaRapidaRoute
   '/pesquisa-satisfacao': typeof PesquisaSatisfacaoRoute
+  '/planos-carreira': typeof PlanosCarreiraRoute
   '/planos-desenvolvimento': typeof PlanosDesenvolvimentoRouteWithChildren
   '/processos-seletivos': typeof ProcessosSeletivosRoute
   '/programacao-ferias': typeof ProgramacaoFeriasRoute
@@ -330,11 +344,13 @@ export interface FileRoutesByTo {
   '/logs-do-sistema': typeof LogsDoSistemaRoute
   '/mapeamento-riscos-psicossociais': typeof MapeamentoRiscosPsicossociaisRoute
   '/meu-perfil': typeof MeuPerfilRoute
+  '/minha-carreira': typeof MinhaCarreiraRoute
   '/organograma': typeof OrganogramaRoute
   '/pesquisa-desligamento': typeof PesquisaDesligamentoRoute
   '/pesquisa-engajamento': typeof PesquisaEngajamentoRoute
   '/pesquisa-rapida': typeof PesquisaRapidaRoute
   '/pesquisa-satisfacao': typeof PesquisaSatisfacaoRoute
+  '/planos-carreira': typeof PlanosCarreiraRoute
   '/planos-desenvolvimento': typeof PlanosDesenvolvimentoRouteWithChildren
   '/processos-seletivos': typeof ProcessosSeletivosRoute
   '/programacao-ferias': typeof ProgramacaoFeriasRoute
@@ -375,11 +391,13 @@ export interface FileRoutesById {
   '/logs-do-sistema': typeof LogsDoSistemaRoute
   '/mapeamento-riscos-psicossociais': typeof MapeamentoRiscosPsicossociaisRoute
   '/meu-perfil': typeof MeuPerfilRoute
+  '/minha-carreira': typeof MinhaCarreiraRoute
   '/organograma': typeof OrganogramaRoute
   '/pesquisa-desligamento': typeof PesquisaDesligamentoRoute
   '/pesquisa-engajamento': typeof PesquisaEngajamentoRoute
   '/pesquisa-rapida': typeof PesquisaRapidaRoute
   '/pesquisa-satisfacao': typeof PesquisaSatisfacaoRoute
+  '/planos-carreira': typeof PlanosCarreiraRoute
   '/planos-desenvolvimento': typeof PlanosDesenvolvimentoRouteWithChildren
   '/processos-seletivos': typeof ProcessosSeletivosRoute
   '/programacao-ferias': typeof ProgramacaoFeriasRoute
@@ -421,11 +439,13 @@ export interface FileRouteTypes {
     | '/logs-do-sistema'
     | '/mapeamento-riscos-psicossociais'
     | '/meu-perfil'
+    | '/minha-carreira'
     | '/organograma'
     | '/pesquisa-desligamento'
     | '/pesquisa-engajamento'
     | '/pesquisa-rapida'
     | '/pesquisa-satisfacao'
+    | '/planos-carreira'
     | '/planos-desenvolvimento'
     | '/processos-seletivos'
     | '/programacao-ferias'
@@ -465,11 +485,13 @@ export interface FileRouteTypes {
     | '/logs-do-sistema'
     | '/mapeamento-riscos-psicossociais'
     | '/meu-perfil'
+    | '/minha-carreira'
     | '/organograma'
     | '/pesquisa-desligamento'
     | '/pesquisa-engajamento'
     | '/pesquisa-rapida'
     | '/pesquisa-satisfacao'
+    | '/planos-carreira'
     | '/planos-desenvolvimento'
     | '/processos-seletivos'
     | '/programacao-ferias'
@@ -509,11 +531,13 @@ export interface FileRouteTypes {
     | '/logs-do-sistema'
     | '/mapeamento-riscos-psicossociais'
     | '/meu-perfil'
+    | '/minha-carreira'
     | '/organograma'
     | '/pesquisa-desligamento'
     | '/pesquisa-engajamento'
     | '/pesquisa-rapida'
     | '/pesquisa-satisfacao'
+    | '/planos-carreira'
     | '/planos-desenvolvimento'
     | '/processos-seletivos'
     | '/programacao-ferias'
@@ -554,11 +578,13 @@ export interface RootRouteChildren {
   LogsDoSistemaRoute: typeof LogsDoSistemaRoute
   MapeamentoRiscosPsicossociaisRoute: typeof MapeamentoRiscosPsicossociaisRoute
   MeuPerfilRoute: typeof MeuPerfilRoute
+  MinhaCarreiraRoute: typeof MinhaCarreiraRoute
   OrganogramaRoute: typeof OrganogramaRoute
   PesquisaDesligamentoRoute: typeof PesquisaDesligamentoRoute
   PesquisaEngajamentoRoute: typeof PesquisaEngajamentoRoute
   PesquisaRapidaRoute: typeof PesquisaRapidaRoute
   PesquisaSatisfacaoRoute: typeof PesquisaSatisfacaoRoute
+  PlanosCarreiraRoute: typeof PlanosCarreiraRoute
   PlanosDesenvolvimentoRoute: typeof PlanosDesenvolvimentoRouteWithChildren
   ProcessosSeletivosRoute: typeof ProcessosSeletivosRoute
   ProgramacaoFeriasRoute: typeof ProgramacaoFeriasRoute
@@ -718,6 +744,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MeuPerfilRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/minha-carreira': {
+      id: '/minha-carreira'
+      path: '/minha-carreira'
+      fullPath: '/minha-carreira'
+      preLoaderRoute: typeof MinhaCarreiraRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/organograma': {
       id: '/organograma'
       path: '/organograma'
@@ -751,6 +784,13 @@ declare module '@tanstack/react-router' {
       path: '/pesquisa-satisfacao'
       fullPath: '/pesquisa-satisfacao'
       preLoaderRoute: typeof PesquisaSatisfacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/planos-carreira': {
+      id: '/planos-carreira'
+      path: '/planos-carreira'
+      fullPath: '/planos-carreira'
+      preLoaderRoute: typeof PlanosCarreiraRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/planos-desenvolvimento': {
@@ -921,11 +961,13 @@ const rootRouteChildren: RootRouteChildren = {
   LogsDoSistemaRoute: LogsDoSistemaRoute,
   MapeamentoRiscosPsicossociaisRoute: MapeamentoRiscosPsicossociaisRoute,
   MeuPerfilRoute: MeuPerfilRoute,
+  MinhaCarreiraRoute: MinhaCarreiraRoute,
   OrganogramaRoute: OrganogramaRoute,
   PesquisaDesligamentoRoute: PesquisaDesligamentoRoute,
   PesquisaEngajamentoRoute: PesquisaEngajamentoRoute,
   PesquisaRapidaRoute: PesquisaRapidaRoute,
   PesquisaSatisfacaoRoute: PesquisaSatisfacaoRoute,
+  PlanosCarreiraRoute: PlanosCarreiraRoute,
   PlanosDesenvolvimentoRoute: PlanosDesenvolvimentoRouteWithChildren,
   ProcessosSeletivosRoute: ProcessosSeletivosRoute,
   ProgramacaoFeriasRoute: ProgramacaoFeriasRoute,

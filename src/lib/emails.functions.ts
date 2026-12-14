@@ -319,3 +319,53 @@ export const enviarEmailCandidato = createServerFn({ method: "POST" })
     });
     return { status };
   });
+
+// Avisa por e-mail os líderes marcados numa entrevista. Só envia para pessoas cadastradas no sistema.
+export const notificarLideresEntrevista = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        referencia: z.string().trim().min(1).max(100),
+        candidato: z.string().trim().min(1).max(200),
+        cargo: z.string().trim().max(200),
+        local: z.string().trim().min(1).max(300),
+        data: z.string().trim().max(20),
+        horario: z.string().trim().max(10),
+        levar: z.string().trim().max(1000),
+        lideres: z.array(z.string().trim().max(255)).min(1).max(20),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const admin = await getAdmin();
+    const emails = [...new Set(data.lideres.map((email) => email.toLowerCase()))];
+    const { data: cadastrados, error } = await admin
+      .from("colaboradores_importados")
+      .select("nome, email")
+      .in("email", emails);
+    if (error) throw new Error("Não foi possível localizar os líderes.");
+
+    const lista = (cadastrados ?? []) as { nome: string; email: string }[];
+    let enviados = 0;
+    for (const lider of lista) {
+      const status = await enviarERegistrar({
+        evento: "entrevista_lider",
+        referencia: `${data.referencia}:${lider.email.toLowerCase()}`,
+        destinatario: lider.email,
+        assunto: `Entrevista marcada: ${data.candidato}`,
+        html: layout(
+          "Entrevista marcada",
+          `<p>Olá, ${escapar(lider.nome)}.</p>` +
+            `<p>Você foi indicado(a) como líder envolvido(a) na entrevista de <strong>${escapar(data.candidato)}</strong>` +
+            `${data.cargo ? ` para <strong>${escapar(data.cargo)}</strong>` : ""}.</p>` +
+            `<p><strong>Data:</strong> ${escapar(data.data)} às ${escapar(data.horario)}<br>` +
+            `<strong>Local:</strong> ${escapar(data.local)}</p>` +
+            `${data.levar ? `<p><strong>O candidato precisa levar:</strong> ${escapar(data.levar)}</p>` : ""}` +
+            `<p>Para mais detalhes, fale com o RH.</p>`,
+        ),
+      });
+      if (status === "enviado") enviados += 1;
+    }
+    return { enviados, total: lista.length };
+  });

@@ -21,6 +21,7 @@ import {
 // Itens com `to` já têm página. Os demais ainda não foram desenvolvidos.
 const ITENS_PRINCIPAIS: { label: string; to?: string }[] = [
   { label: "Meu Perfil", to: "/meu-perfil" },
+  { label: "Minha carreira", to: "/minha-carreira" },
   { label: "Organograma", to: "/organograma" },
   { label: "Colaboradores", to: "/colaboradores" },
   { label: "Comunicados", to: "/comunicados" },
@@ -112,12 +113,6 @@ export function PerfilFlutuante() {
               {item.label}
             </DropdownMenuItem>
           ))}
-
-          <DropdownMenuSeparator className="bg-panel-active" />
-          <DropdownMenuLabel className="text-xs font-semibold text-panel-label">
-            Minha Área
-          </DropdownMenuLabel>
-          <DropdownMenuItem className={ITEM}>Minha carreira</DropdownMenuItem>
 
           <DropdownMenuSeparator className="bg-panel-active" />
           <DropdownMenuItem

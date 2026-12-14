@@ -31,6 +31,7 @@ import {
   Menu,
   MessageSquareText,
   Settings,
+  GitFork,
   ShieldAlert,
   ShoppingBag,
   Smile,
@@ -161,7 +162,6 @@ const SECOES_RH: Secao[] = [
       { label: "Super Pesquisa", icon: ClipboardList, to: "/super-pesquisa" },
       { label: "Pesquisa de Engajamento", icon: UsersRound, to: "/pesquisa-engajamento" },
       { label: "Pesquisa de Desligamento", icon: UserMinus, to: "/pesquisa-desligamento" },
-      { label: "Pesquisa DISC", icon: SearchCheck, to: "/disc" },
       {
         label: "Mapeamento de Riscos Psicossociais",
         icon: ShieldAlert,
@@ -188,6 +188,11 @@ const SECOES_RH: Secao[] = [
     itens: [{ label: "Gestão dos Planos de Desenvolvimento", icon: Settings }],
   },
   {
+    titulo: "Planos de Carreira",
+    icone: GitFork,
+    itens: [{ label: "Plano de Carreira em Y", icon: GitFork, to: "/planos-carreira" }],
+  },
+  {
     titulo: "Configurações",
     icone: Settings,
     itens: [
@@ -196,6 +201,15 @@ const SECOES_RH: Secao[] = [
       { label: "Descritivo de Cargos", icon: ScrollText, to: "/descritivo-cargos" },
       { label: "Cadastros e Desligamentos", icon: UsersRound, to: "/cadastro-desligamento" },
     ],
+  },
+];
+
+// Gestores veem só o relatório de férias da própria equipe (quem não tem o menu de RH completo).
+const SECOES_GESTOR_FERIAS: Secao[] = [
+  {
+    titulo: "Férias da equipe",
+    icone: CalendarDays,
+    itens: [{ label: "Relatório de Férias", icon: CalendarDays, to: "/relatorio-ferias" }],
   },
 ];
 
@@ -421,6 +435,14 @@ export function PainelSidebar() {
                 ))}
               </ul>
             </>
+          )}
+
+          {verGestao && !mostrarRH && (
+            <ul className="mt-3 grid gap-1.5">
+              {SECOES_GESTOR_FERIAS.map((secao) => (
+                <MenuSecao key={secao.titulo} secao={secao} verGestao={verGestao} />
+              ))}
+            </ul>
           )}
 
           <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-panel-label">

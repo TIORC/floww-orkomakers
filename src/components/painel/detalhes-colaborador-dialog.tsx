@@ -121,7 +121,14 @@ function formularioInicial(registro: RegistroColaborador): CamposEditaveis {
     gestor_direto: registro["gestor_direto"] ?? "",
     gestor_direto_email: registro["gestor_direto_email"] ?? "",
     sublider_area: registro["sublider_area"] ?? "",
+    data_admissao: registro["data_admissao"] ?? "",
   };
+}
+
+// Converte DD/MM/AAAA (planilha) para AAAA-MM-DD (campo date). Vazio se não estiver nesse formato.
+function dataPlanilhaParaIso(valor: string) {
+  const casa = valor.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return casa ? `${casa[3]}-${casa[2]}-${casa[1]}` : "";
 }
 
 export function DetalhesColaboradorDialog({
@@ -604,6 +611,20 @@ export function DetalhesColaboradorDialog({
                         value={form.situacao}
                         onChange={(evento) => setForm({ ...form, situacao: evento.target.value })}
                         className={CAMPO}
+                      />
+                    </label>
+                    <label className={ROTULO}>
+                      Data de admissão
+                      <input
+                        type="date"
+                        value={dataPlanilhaParaIso(form.data_admissao)}
+                        onChange={(evento) =>
+                          setForm({
+                            ...form,
+                            data_admissao: evento.target.value ? dataIsoParaPlanilha(evento.target.value) : "",
+                          })
+                        }
+                        className={cn(CAMPO, "[color-scheme:dark]")}
                       />
                     </label>
                     <label className={ROTULO}>

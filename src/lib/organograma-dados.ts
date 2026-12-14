@@ -137,3 +137,25 @@ export async function listarGestoresDoSetor(setor: string): Promise<GestorDoSeto
       fotoUrl: linha["foto_url"] || null,
     }));
 }
+
+// Líderes: pessoas ativas que são gestor direto de pelo menos um colaborador ativo.
+export async function listarLideres(): Promise<PessoaGestor[]> {
+  const emailsGestores = new Set<string>();
+  for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
+    const { data, error } = await aplicarSomenteAtivos(
+      db
+        .from("colaboradores_importados")
+        .select("gestor_direto_email")
+        .order("id", { ascending: true })
+        .range(inicio, inicio + TAMANHO_PAGINA - 1),
+    );
+    if (error) throw error;
+    (data ?? []).forEach((linha: Record<string, string | null>) => {
+      const email = (linha["gestor_direto_email"] ?? "").trim().toLowerCase();
+      if (email) emailsGestores.add(email);
+    });
+    if (!data || data.length < TAMANHO_PAGINA) break;
+  }
+  const pessoas = await listarPessoasParaGestor();
+  return pessoas.filter((pessoa) => emailsGestores.has(pessoa.email.toLowerCase()));
+}

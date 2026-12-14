@@ -10,6 +10,7 @@ import { IndicadoresPainel } from "@/components/painel/indicadores-painel";
 import { CheckinSentimento } from "@/components/painel/checkin-sentimento";
 import { RankingMoedas } from "@/components/painel/ranking-moedas";
 import { FlowwShop } from "@/components/painel/floww-shop";
+import { ResumoCarreira } from "@/components/carreira/resumo-carreira";
 import { CarregarMidiaDialog } from "@/components/painel/carregar-midia-dialog";
 import { ComunicadoObrigatorioPopup } from "@/components/painel/comunicado-obrigatorio";
 import { supabase } from "@/integrations/supabase/client";
@@ -172,6 +173,7 @@ function Index() {
               <RankingMoedas />
               <FlowwShop />
             </div>
+            <ResumoCarreira />
           </>
         )}
       </main>

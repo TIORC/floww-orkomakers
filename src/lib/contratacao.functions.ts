@@ -126,6 +126,7 @@ const entrevistaSchema = z.object({
   horario: z.string().max(10),
   levar: z.string().max(1000),
   mensagem: z.string().max(2000),
+  lideres: z.array(z.string().max(255)).max(20).optional(),
 });
 
 const acompanhamentoSchema = z.object({

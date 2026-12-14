@@ -34,6 +34,7 @@ export type CamposEditaveis = {
   gestor_direto: string;
   gestor_direto_email: string;
   sublider_area: string;
+  data_admissao: string; // dd/mm/aaaa, o formato gravado no cadastro
 };
 
 export async function atualizarColaborador(id: string, campos: CamposEditaveis) {
