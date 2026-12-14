@@ -43,7 +43,7 @@ Copie `.env.example` para `.env.local` na raiz e preencha as variáveis. O `.env
 
 Este projeto usa o Lovable Cloud como backend. Nele, a chave `service_role` é gerenciada pela plataforma: ela é entregue automaticamente ao servidor da pré-visualização do Lovable e do site publicado, e **não pode ser consultada nem copiada** (não há painel do Supabase com Project Settings → API para este projeto).
 
-Por isso, ao rodar `npm run dev` no seu computador, as funções de servidor que usam o cliente administrativo (`src/integrations/supabase/client.server.ts`) falham com `Missing Supabase environment variable(s): SUPABASE_SERVICE_ROLE_KEY`. São elas: contratação (`src/lib/contratacao.functions.ts`), e-mails (`src/lib/emails.functions.ts`) e SSO do Radar (`src/lib/radar-sso.functions.ts`). O restante do app funciona localmente. Teste essas funções na pré-visualização do Lovable.
+Por isso, ao rodar `npm run dev` no seu computador, as funções de servidor que usam o cliente administrativo (`src/integrations/supabase/client.server.ts`) falham com `Missing Supabase environment variable(s): SUPABASE_SERVICE_ROLE_KEY`. São elas: contratação (`contratacao.functions.ts`), e-mails (`emails.functions.ts`), SSO do Radar (`radar-sso.functions.ts`), perfil (`perfil.functions.ts`), foto de perfil (`foto-perfil.functions.ts`), banners da home (`home-banners.functions.ts`) e comunicados obrigatórios (`comunicados-obrigatorios.functions.ts`), todas em `src/lib`. O restante do app funciona localmente. Teste essas funções na pré-visualização do Lovable.
 
 Se o projeto for ligado a um Supabase próprio, a chave fica em Project Settings → API (`service_role`) e basta colocá-la no `.env.local`.
 
