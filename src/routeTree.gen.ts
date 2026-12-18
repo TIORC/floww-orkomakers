@@ -18,12 +18,14 @@ import { Route as CargosSalariosRouteImport } from './routes/cargos-salarios'
 import { Route as CatalogoRouteImport } from './routes/catalogo'
 import { Route as ColaboradoresRouteImport } from './routes/colaboradores'
 import { Route as ComunicadosRouteImport } from './routes/comunicados'
+import { Route as CursosRouteImport } from './routes/cursos'
 import { Route as DefinirSenhaRouteImport } from './routes/definir-senha'
 import { Route as DescritivoCargosRouteImport } from './routes/descritivo-cargos'
 import { Route as DiscRouteImport } from './routes/disc'
 import { Route as FeedbacksRouteImport } from './routes/feedbacks'
 import { Route as FeriadosRouteImport } from './routes/feriados'
 import { Route as GamificacaoRouteImport } from './routes/gamificacao'
+import { Route as GestaoAcademyRouteImport } from './routes/gestao-academy'
 import { Route as HorasExtrasFaltasRouteImport } from './routes/horas-extras-faltas'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogsDoSistemaRouteImport } from './routes/logs-do-sistema'
@@ -99,6 +101,11 @@ const ComunicadosRoute = ComunicadosRouteImport.update({
   path: '/comunicados',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CursosRoute = CursosRouteImport.update({
+  id: '/cursos',
+  path: '/cursos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DefinirSenhaRoute = DefinirSenhaRouteImport.update({
   id: '/definir-senha',
   path: '/definir-senha',
@@ -127,6 +134,11 @@ const FeriadosRoute = FeriadosRouteImport.update({
 const GamificacaoRoute = GamificacaoRouteImport.update({
   id: '/gamificacao',
   path: '/gamificacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GestaoAcademyRoute = GestaoAcademyRouteImport.update({
+  id: '/gestao-academy',
+  path: '/gestao-academy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HorasExtrasFaltasRoute = HorasExtrasFaltasRouteImport.update({
@@ -287,12 +299,14 @@ export interface FileRoutesByFullPath {
   '/catalogo': typeof CatalogoRoute
   '/colaboradores': typeof ColaboradoresRoute
   '/comunicados': typeof ComunicadosRoute
+  '/cursos': typeof CursosRoute
   '/definir-senha': typeof DefinirSenhaRoute
   '/descritivo-cargos': typeof DescritivoCargosRoute
   '/disc': typeof DiscRoute
   '/feedbacks': typeof FeedbacksRoute
   '/feriados': typeof FeriadosRoute
   '/gamificacao': typeof GamificacaoRouteWithChildren
+  '/gestao-academy': typeof GestaoAcademyRoute
   '/horas-extras-faltas': typeof HorasExtrasFaltasRoute
   '/login': typeof LoginRoute
   '/logs-do-sistema': typeof LogsDoSistemaRoute
@@ -333,12 +347,14 @@ export interface FileRoutesByTo {
   '/catalogo': typeof CatalogoRoute
   '/colaboradores': typeof ColaboradoresRoute
   '/comunicados': typeof ComunicadosRoute
+  '/cursos': typeof CursosRoute
   '/definir-senha': typeof DefinirSenhaRoute
   '/descritivo-cargos': typeof DescritivoCargosRoute
   '/disc': typeof DiscRoute
   '/feedbacks': typeof FeedbacksRoute
   '/feriados': typeof FeriadosRoute
   '/gamificacao': typeof GamificacaoRouteWithChildren
+  '/gestao-academy': typeof GestaoAcademyRoute
   '/horas-extras-faltas': typeof HorasExtrasFaltasRoute
   '/login': typeof LoginRoute
   '/logs-do-sistema': typeof LogsDoSistemaRoute
@@ -380,12 +396,14 @@ export interface FileRoutesById {
   '/catalogo': typeof CatalogoRoute
   '/colaboradores': typeof ColaboradoresRoute
   '/comunicados': typeof ComunicadosRoute
+  '/cursos': typeof CursosRoute
   '/definir-senha': typeof DefinirSenhaRoute
   '/descritivo-cargos': typeof DescritivoCargosRoute
   '/disc': typeof DiscRoute
   '/feedbacks': typeof FeedbacksRoute
   '/feriados': typeof FeriadosRoute
   '/gamificacao': typeof GamificacaoRouteWithChildren
+  '/gestao-academy': typeof GestaoAcademyRoute
   '/horas-extras-faltas': typeof HorasExtrasFaltasRoute
   '/login': typeof LoginRoute
   '/logs-do-sistema': typeof LogsDoSistemaRoute
@@ -428,12 +446,14 @@ export interface FileRouteTypes {
     | '/catalogo'
     | '/colaboradores'
     | '/comunicados'
+    | '/cursos'
     | '/definir-senha'
     | '/descritivo-cargos'
     | '/disc'
     | '/feedbacks'
     | '/feriados'
     | '/gamificacao'
+    | '/gestao-academy'
     | '/horas-extras-faltas'
     | '/login'
     | '/logs-do-sistema'
@@ -474,12 +494,14 @@ export interface FileRouteTypes {
     | '/catalogo'
     | '/colaboradores'
     | '/comunicados'
+    | '/cursos'
     | '/definir-senha'
     | '/descritivo-cargos'
     | '/disc'
     | '/feedbacks'
     | '/feriados'
     | '/gamificacao'
+    | '/gestao-academy'
     | '/horas-extras-faltas'
     | '/login'
     | '/logs-do-sistema'
@@ -520,12 +542,14 @@ export interface FileRouteTypes {
     | '/catalogo'
     | '/colaboradores'
     | '/comunicados'
+    | '/cursos'
     | '/definir-senha'
     | '/descritivo-cargos'
     | '/disc'
     | '/feedbacks'
     | '/feriados'
     | '/gamificacao'
+    | '/gestao-academy'
     | '/horas-extras-faltas'
     | '/login'
     | '/logs-do-sistema'
@@ -567,12 +591,14 @@ export interface RootRouteChildren {
   CatalogoRoute: typeof CatalogoRoute
   ColaboradoresRoute: typeof ColaboradoresRoute
   ComunicadosRoute: typeof ComunicadosRoute
+  CursosRoute: typeof CursosRoute
   DefinirSenhaRoute: typeof DefinirSenhaRoute
   DescritivoCargosRoute: typeof DescritivoCargosRoute
   DiscRoute: typeof DiscRoute
   FeedbacksRoute: typeof FeedbacksRoute
   FeriadosRoute: typeof FeriadosRoute
   GamificacaoRoute: typeof GamificacaoRouteWithChildren
+  GestaoAcademyRoute: typeof GestaoAcademyRoute
   HorasExtrasFaltasRoute: typeof HorasExtrasFaltasRoute
   LoginRoute: typeof LoginRoute
   LogsDoSistemaRoute: typeof LogsDoSistemaRoute
@@ -667,6 +693,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ComunicadosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cursos': {
+      id: '/cursos'
+      path: '/cursos'
+      fullPath: '/cursos'
+      preLoaderRoute: typeof CursosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/definir-senha': {
       id: '/definir-senha'
       path: '/definir-senha'
@@ -707,6 +740,13 @@ declare module '@tanstack/react-router' {
       path: '/gamificacao'
       fullPath: '/gamificacao'
       preLoaderRoute: typeof GamificacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gestao-academy': {
+      id: '/gestao-academy'
+      path: '/gestao-academy'
+      fullPath: '/gestao-academy'
+      preLoaderRoute: typeof GestaoAcademyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/horas-extras-faltas': {
@@ -950,12 +990,14 @@ const rootRouteChildren: RootRouteChildren = {
   CatalogoRoute: CatalogoRoute,
   ColaboradoresRoute: ColaboradoresRoute,
   ComunicadosRoute: ComunicadosRoute,
+  CursosRoute: CursosRoute,
   DefinirSenhaRoute: DefinirSenhaRoute,
   DescritivoCargosRoute: DescritivoCargosRoute,
   DiscRoute: DiscRoute,
   FeedbacksRoute: FeedbacksRoute,
   FeriadosRoute: FeriadosRoute,
   GamificacaoRoute: GamificacaoRouteWithChildren,
+  GestaoAcademyRoute: GestaoAcademyRoute,
   HorasExtrasFaltasRoute: HorasExtrasFaltasRoute,
   LoginRoute: LoginRoute,
   LogsDoSistemaRoute: LogsDoSistemaRoute,

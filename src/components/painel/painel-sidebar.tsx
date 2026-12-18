@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from "r
 
 import { useRegistrarPresenca } from "@/lib/presenca";
 import {
+  podeGerirAcademy,
   podeVerLogsSistema,
   podeVerMenuRH,
   podeVerProgramacaoFerias,
@@ -145,9 +146,19 @@ const SECOES_ACADEMY: Secao[] = [
   {
     titulo: "Academy",
     icone: LayoutDashboard,
-    itens: [{ label: "Academy", icon: LayoutDashboard, to: "/academy" }],
+    itens: [
+      { label: "Academy", icon: LayoutDashboard, to: "/academy" },
+      { label: "Cursos", icon: GraduationCap, to: "/cursos" },
+    ],
   },
 ];
+
+// Gestão da Academy: aparece abaixo do Academy para RH, Social Media e Desenvolvedor do Sistema.
+const SECAO_GESTAO_ACADEMY: Secao = {
+  titulo: "Gestão Academy",
+  icone: GraduationCap,
+  itens: [{ label: "Gestão Academy", icon: Settings, to: "/gestao-academy" }],
+};
 
 const SECOES_RH: Secao[] = [
   {
@@ -422,6 +433,7 @@ export function PainelSidebar() {
             {SECOES_ACADEMY.map((secao) => (
               <MenuSecao key={secao.titulo} secao={secao} verGestao={verGestao} />
             ))}
+            {podeGerirAcademy(usuario) && <MenuSecao secao={SECAO_GESTAO_ACADEMY} verGestao={verGestao} />}
           </ul>
 
           {mostrarRH && (

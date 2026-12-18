@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { CarrosselBanner, type SlideBanner } from "@/components/academy/carrossel-banner";
 import { ListaColaboradoresOnline } from "@/components/academy/lista-colaboradores-online";
+import { CursosAcademy } from "@/components/academy/cursos-academy";
 import { PainelSidebar } from "@/components/painel/painel-sidebar";
 
 export const Route = createFileRoute("/academy")({
@@ -41,6 +42,9 @@ function AcademyDashboardPage() {
         <div className="min-w-0 flex-1">
           <h1 className="sr-only">Academy — Dashboard</h1>
           <CarrosselBanner slides={SLIDES} className="mx-auto w-[90%] max-w-[1620px]" />
+          <div className="mx-auto w-[90%] max-w-[1620px]">
+            <CursosAcademy />
+          </div>
         </div>
         <ListaColaboradoresOnline />
       </main>
