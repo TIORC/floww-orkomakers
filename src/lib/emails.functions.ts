@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { emailPermitido } from "@/lib/dominios-email";
-import { emailValido, enviarERegistrar, escapar, getAdmin, layout } from "./emails.server";
+import { emailValido, enviarERegistrar, enviarSemInterromper, escapar, getAdmin, layout } from "./emails.server";
 
 const ROTULO_EMOCAO: Record<string, string> = { triste: "Triste", muito_triste: "Muito triste" };
 
@@ -42,7 +42,8 @@ export const criarFeedback = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
-    const status = await enviarERegistrar({
+    // O feedback já está salvo: se o e-mail falhar, a pessoa não deve ver erro nem reenviar (duplicaria o feedback).
+    const status = await enviarSemInterromper({
       evento: "feedback_criado",
       referencia: fb.id,
       destinatario: data.destinatarioEmail,
