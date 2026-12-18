@@ -61,10 +61,11 @@ export function NotificacoesPainel() {
     }
   }
 
-  // Clicar numa decisão de aviso marca a notificação como lida e abre Minhas Solicitações.
-  async function abrirNotificacao(id: string, jaLida: boolean) {
+  // Clicar numa notificação com destino a marca como lida e abre a tela relacionada.
+  async function abrirNotificacao(id: string, jaLida: boolean, tipo: string) {
     setAberto(false);
-    navigate({ to: "/horas-extras-faltas", search: { aba: "minhas" } });
+    if (tipo === "feedback_recebido") navigate({ to: "/feedbacks" });
+    else navigate({ to: "/horas-extras-faltas", search: { aba: "minhas" } });
     if (jaLida) return;
     try {
       await marcarComoLida(id);
@@ -122,11 +123,14 @@ export function NotificacoesPainel() {
               <li className="px-4 py-8 text-center text-sm text-panel-label">Nenhuma notificação por enquanto.</li>
             ) : (
               lista.map((notificacao) => {
-                const levaParaSolicitacoes = notificacao.tipo === "aviso_permitido" || notificacao.tipo === "aviso_negado";
+                const levaParaSolicitacoes =
+                  notificacao.tipo === "aviso_permitido" ||
+                  notificacao.tipo === "aviso_negado" ||
+                  notificacao.tipo === "feedback_recebido";
                 return (
                 <li
                   key={notificacao.id}
-                  onClick={levaParaSolicitacoes ? () => abrirNotificacao(notificacao.id, notificacao.lida) : undefined}
+                  onClick={levaParaSolicitacoes ? () => abrirNotificacao(notificacao.id, notificacao.lida, notificacao.tipo) : undefined}
                   className={cn(
                     "flex gap-3 px-4 py-3",
                     notificacao.lida ? "bg-transparent" : "bg-brand/5",

@@ -42,6 +42,24 @@ export const criarFeedback = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+    // Avisa no sino com a foto de quem enviou. Se falhar, o feedback continua salvo.
+    try {
+      const admin = (await getAdmin()) as unknown as SupabaseClient<any>;
+      const { data: autor } = await admin
+        .from("colaboradores_importados")
+        .select("nome, nome_completo, foto_url")
+        .ilike("email", autorEmail)
+        .maybeSingle();
+      await admin.from("notificacoes").insert({
+        destinatario_email: data.destinatarioEmail,
+        tipo: "feedback_recebido",
+        texto: "Enviaram Feedback pra você!!!",
+        ator_nome: autor?.nome_completo || autor?.nome || autorEmail,
+        ator_foto_url: autor?.foto_url || null,
+      });
+    } catch (e) {
+      console.error(`[feedback] notificação ${fb.id}: ${e instanceof Error ? e.message : String(e)}`);
+    }
     // O feedback já está salvo: se o e-mail falhar, a pessoa não deve ver erro nem reenviar (duplicaria o feedback).
     const status = await enviarSemInterromper({
       evento: "feedback_criado",

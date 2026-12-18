@@ -79,7 +79,7 @@ function DefinirSenhaPage() {
     <LayoutAcesso>
       <section className="w-full max-w-md rounded-2xl border border-panel-active bg-panel p-8 shadow-2xl sm:p-10">
         <div className="text-center">
-          <img src="/images/logo-academy.png" alt="Orcoma Orkomakers Academy" className="mx-auto h-16 w-auto object-contain" />
+          <img src="/images/logo-orcoma-floww.png" alt="Orcoma Floww" className="mx-auto h-20 w-auto object-contain" />
         </div>
 
         {situacao === "carregando" && (
