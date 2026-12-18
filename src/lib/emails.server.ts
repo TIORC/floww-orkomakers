@@ -37,6 +37,16 @@ export async function getAdmin() {
   return admin();
 }
 
+// Para eventos em que o registro principal já foi salvo: uma falha no e-mail (ou no log) não derruba a ação.
+export async function enviarSemInterromper(envio: Envio) {
+  try {
+    return await enviarERegistrar(envio);
+  } catch (e) {
+    console.error(`[emails] ${envio.evento} ${envio.referencia}: ${e instanceof Error ? e.message : String(e)}`);
+    return "erro" as const;
+  }
+}
+
 type Envio = { evento: string; referencia: string; destinatario: string | null | undefined; assunto: string; html: string };
 
 // Retorna o status gravado: enviado | pulado | erro | duplicado.

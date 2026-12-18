@@ -530,6 +530,46 @@ export type Database = {
           },
         ]
       }
+      colaborador_historico_cargos: {
+        Row: {
+          cargo: string
+          cargo_visivel: string
+          colaborador_email: string
+          departamento: string
+          foto_url: string
+          id: string
+          inicio: string
+          nivel_acesso: string
+          origem: string
+          registrado_em: string
+        }
+        ComputedFields: never
+        Insert: {
+          cargo?: string
+          cargo_visivel?: string
+          colaborador_email: string
+          departamento?: string
+          foto_url?: string
+          id?: string
+          inicio: string
+          nivel_acesso?: string
+          origem?: string
+          registrado_em?: string
+        }
+        Update: {
+          cargo?: string
+          cargo_visivel?: string
+          colaborador_email?: string
+          departamento?: string
+          foto_url?: string
+          id?: string
+          inicio?: string
+          nivel_acesso?: string
+          origem?: string
+          registrado_em?: string
+        }
+        Relationships: []
+      }
       colaboradores: {
         Row: {
           area: Database["public"]["Enums"]["area_tipo"]
@@ -953,6 +993,56 @@ export type Database = {
         }
         Relationships: []
       }
+      ferias_alertas_config: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string
+          dias: number[]
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string
+          dias?: number[]
+          id: string
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string
+          dias?: number[]
+          id?: string
+        }
+        Relationships: []
+      }
+      ferias_direitos: {
+        Row: {
+          ajustado_em: string
+          ajustado_por: string
+          ciclo_inicio: string
+          colaborador_email: string
+          dias_direito: number
+          motivo_ajuste: string
+        }
+        ComputedFields: never
+        Insert: {
+          ajustado_em?: string
+          ajustado_por?: string
+          ciclo_inicio: string
+          colaborador_email: string
+          dias_direito?: number
+          motivo_ajuste?: string
+        }
+        Update: {
+          ajustado_em?: string
+          ajustado_por?: string
+          ciclo_inicio?: string
+          colaborador_email?: string
+          dias_direito?: number
+          motivo_ajuste?: string
+        }
+        Relationships: []
+      }
       ferias_programadas: {
         Row: {
           colaborador_email: string
@@ -983,6 +1073,63 @@ export type Database = {
           programado_por_email?: string
         }
         Relationships: []
+      }
+      ferias_usufrutos: {
+        Row: {
+          cancelado_em: string | null
+          cancelado_por: string | null
+          ciclo_inicio: string
+          colaborador_email: string
+          criado_em: string
+          criado_por: string
+          dias: number | null
+          fim: string
+          id: string
+          inicio: string
+          motivo_cancelamento: string
+          status: string
+          substitui_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cancelado_em?: string | null
+          cancelado_por?: string | null
+          ciclo_inicio: string
+          colaborador_email: string
+          criado_em?: string
+          criado_por?: string
+          dias?: never
+          fim: string
+          id?: string
+          inicio: string
+          motivo_cancelamento?: string
+          status?: string
+          substitui_id?: string | null
+        }
+        Update: {
+          cancelado_em?: string | null
+          cancelado_por?: string | null
+          ciclo_inicio?: string
+          colaborador_email?: string
+          criado_em?: string
+          criado_por?: string
+          dias?: never
+          fim?: string
+          id?: string
+          inicio?: string
+          motivo_cancelamento?: string
+          status?: string
+          substitui_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ferias_usufrutos_substitui_id_fkey"
+            columns: ["substitui_id"]
+            isOneToOne: false
+            referencedRelation: "ferias_usufrutos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       financeiro_mensal: {
         Row: {
@@ -1209,6 +1356,28 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      planos_carreira: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          id: string
+          linhas: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          id: string
+          linhas?: NonNullable<Json>
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          id?: string
+          linhas?: NonNullable<Json>
+        }
+        Relationships: []
       }
       ponto_batidas: {
         Row: {
@@ -1661,6 +1830,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      data_br_para_data: { Args: { p: string }; Returns: string }
       eh_gestao_ou_administracao: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -1719,6 +1889,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      pode_ver_ferias_de: { Args: { p_email: string }; Returns: boolean }
       pode_ver_logs_sistema: {
         Args: Record<PropertyKey, never>
         Returns: boolean
