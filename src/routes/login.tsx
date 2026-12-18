@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { LayoutAcesso } from "@/components/login/layout-acesso";
+import { TelaCarregamento } from "@/components/login/tela-carregamento";
 import { emailPermitido, MENSAGEM_DOMINIO_EMAIL } from "@/lib/dominios-email";
 import { registrarAtividadeConta } from "@/lib/logs-do-sistema";
 
@@ -15,12 +16,16 @@ export const Route = createFileRoute("/login")({
   component: LoginPage,
 });
 
+const TEMPO_MINIMO_CARREGAMENTO_MS = 5000;
+
 const CAMPO =
   "w-full rounded-xl border border-panel-active bg-background px-4 py-3 text-sm text-white outline-none placeholder:text-white/50 transition focus:border-brand focus:ring-2 focus:ring-brand/30";
 
 function LoginPage() {
   const navigate = useNavigate();
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const [entrando, setEntrando] = useState(false);
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [mostrarSenha, setMostrarSenha] = useState(false);
@@ -28,6 +33,18 @@ function LoginPage() {
   const [mensagem, setMensagem] = useState<string | null>(null);
 
   const [criarConta, setCriarConta] = useState(false);
+
+  // Mostra a tela de carregamento por no mínimo 5 s, enquanto o usuário e o painel são preparados.
+  async function abrirPainel() {
+    setEntrando(true);
+    await Promise.all([
+      new Promise((resolver) => setTimeout(resolver, TEMPO_MINIMO_CARREGAMENTO_MS)),
+      // Descarta o usuário em cache (buscado antes do login), para o perfil mostrar quem entrou.
+      queryClient.invalidateQueries({ queryKey: ["usuario-logado"] }),
+      router.preloadRoute({ to: "/" }).catch(() => undefined),
+    ]);
+    navigate({ to: "/" });
+  }
 
   async function entrar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -58,8 +75,7 @@ function LoginPage() {
         setCriarConta(false);
         return;
       }
-      await queryClient.invalidateQueries({ queryKey: ["usuario-logado"] });
-      navigate({ to: "/" });
+      await abrirPainel();
       return;
     }
     const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
@@ -69,9 +85,7 @@ function LoginPage() {
       return;
     }
     await registrarAtividadeConta("Entrou no sistema");
-    // Descarta o usuário em cache (buscado antes do login), para o perfil mostrar quem entrou.
-    await queryClient.invalidateQueries({ queryKey: ["usuario-logado"] });
-    navigate({ to: "/" });
+    await abrirPainel();
   }
 
   async function esqueciSenha() {
@@ -93,11 +107,12 @@ function LoginPage() {
 
   return (
     <LayoutAcesso>
+      {entrando ? <TelaCarregamento /> : null}
       <section className="w-full max-w-md rounded-2xl border border-panel-active bg-panel p-8 shadow-2xl sm:p-10">
         <div className="text-center">
           <img
-            src="/images/logo-floww-orkomakers.png"
-            alt="Grupo Orcoma Floww! Orcomakers"
+            src="/images/logo-orcoma-floww.png"
+            alt="Orcoma Floww"
             className="mx-auto h-20 w-auto object-contain"
           />
         </div>

@@ -1,10 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Coins, Minus, Plus, ShoppingBag, ShoppingCart, Trash2 } from "lucide-react";
 
-import { ConheçaLojaDialog } from "@/components/onboarding/conheca-loja-dialog";
 import { PainelSidebar } from "@/components/painel/painel-sidebar";
-import { catalogoJaVisitado, marcarCatalogoVisitado } from "@/lib/onboarding-catalogo";
 import { imagemProduto, PRODUTOS } from "@/lib/produtos-loja";
 
 export const Route = createFileRoute("/catalogo")({
@@ -21,16 +19,6 @@ function CatalogoPage() {
   const [carrinhoAberto, setCarrinhoAberto] = useState(false);
   // Quantidade por id de produto.
   const [carrinho, setCarrinho] = useState<Record<string, number>>({});
-  const [conhecaLojaAberto, setConhecaLojaAberto] = useState(false);
-
-  useEffect(() => {
-    if (!catalogoJaVisitado()) setConhecaLojaAberto(true);
-  }, []);
-
-  function fecharConhecaLoja() {
-    marcarCatalogoVisitado();
-    setConhecaLojaAberto(false);
-  }
 
   const itensCarrinho = PRODUTOS.filter((produto) => (carrinho[produto.id] ?? 0) > 0);
   const quantidadeTotal = Object.values(carrinho).reduce((soma, qtd) => soma + qtd, 0);
@@ -240,7 +228,6 @@ function CatalogoPage() {
           )}
         </section>
       </main>
-      <ConheçaLojaDialog aberto={conhecaLojaAberto} onFechar={fecharConhecaLoja} />
     </div>
   );
 }

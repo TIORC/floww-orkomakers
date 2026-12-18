@@ -48,7 +48,7 @@ const logos: { src: string; alt: string; altura?: string }[] = [
   { src: "/images/logo-academy.png", alt: "Academy" },
   { src: "/images/logo-solucoes-marketing-branca.png", alt: "Soluções de Marketing" },
   { src: "/images/logo-solutions.webp", alt: "Solutions" },
-  { src: "/images/logo-grupo-orcoma.png", alt: "Grupo Orcoma" },
+  { src: "/images/logo-orcoma-floww.png", alt: "Orcoma Floww" },
   { src: "/images/logo-otimizza-process.png", alt: "Otimizza Process", altura: "h-20" },
   { src: "/images/logo-to-no-financeiro.png", alt: "Tô no Financeiro" },
 ];

@@ -384,8 +384,8 @@ export function PainelSidebar() {
       >
         <div className="flex shrink-0 justify-center px-4 py-4">
           <img
-            src="/images/logo-floww-orkomakers.png"
-            alt="Grupo Orcoma Floww! Orcomakers"
+            src="/images/logo-orcoma-floww.png"
+            alt="Orcoma Floww"
             className="h-[4.5rem] w-auto max-w-full object-contain"
           />
         </div>

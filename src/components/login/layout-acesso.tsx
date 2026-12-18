@@ -37,12 +37,12 @@ export function LayoutAcesso({ children }: { children: ReactNode }) {
           style={{ maskImage: "linear-gradient(to bottom, black 70%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, black 70%, transparent 100%)" }}
         />
         <motion.img
-          src="/images/logo-grupo-orcoma-branca.png"
-          alt="Grupo Orcoma"
+          src="/images/logo-orcoma-floww.png"
+          alt="Orcoma Floww"
           initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 0.9, y: 0 }}
+          animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.5, ease: "easeOut" }}
-          className="-mt-14 w-[30rem] max-w-none object-contain"
+          className="-mt-8 w-[24rem] max-w-none object-contain"
         />
       </div>
       <div className="relative z-10 flex min-h-screen w-full max-w-[1400px] items-center justify-start pl-10">{children}</div>
