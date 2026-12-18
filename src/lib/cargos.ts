@@ -123,6 +123,22 @@ export function posicaoHierarquica(nome: string) {
   return indice === -1 ? HIERARQUIA.length : indice;
 }
 
+export function reconhecido(nome: string) {
+  return posicaoHierarquica(nome) < HIERARQUIA.length;
+}
+
+// Quem pode ver o descritivo de qual cargo: o do próprio nível e os de níveis abaixo dele
+// (Analista vê Analista, Assistente, Auxiliar e Estagiário; Assistente não vê o de Analista).
+// Se o cargo da pessoa não está na hierarquia, ela vê só o descritivo do cargo com o mesmo nome.
+export function podeVerDescritivo(cargoDaPessoa: string, cargoAlvo: string) {
+  const pessoa = normalizarParaBusca(cargoDaPessoa).trim();
+  const alvo = normalizarParaBusca(cargoAlvo).trim();
+  if (!pessoa || !alvo) return false;
+  if (pessoa === alvo) return true;
+  if (!reconhecido(cargoDaPessoa) || !reconhecido(cargoAlvo)) return false;
+  return posicaoHierarquica(cargoAlvo) >= posicaoHierarquica(cargoDaPessoa);
+}
+
 function compararHierarquia(a: Cargo, b: Cargo) {
   return posicaoHierarquica(a.nome) - posicaoHierarquica(b.nome) || a.nome.localeCompare(b.nome, "pt-BR");
 }

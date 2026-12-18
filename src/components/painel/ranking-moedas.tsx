@@ -11,6 +11,7 @@ import {
 } from "@/lib/importacao-colaboradores";
 import { cn } from "@/lib/utils";
 import { useUsuarioLogado } from "@/hooks/use-usuario-logado";
+import { useSaldoOrcoins } from "@/lib/orcoins";
 
 const TITULO_RANKING = "ranking-moedas-titulo";
 
@@ -21,7 +22,7 @@ const ABAS: { id: Aba; rotulo: string }[] = [
   { id: "gestores", rotulo: "Gestores" },
 ];
 
-// Saldo de Orcoins ainda não existe no banco: todos aparecem com 0.
+// Enquanto o sistema de Orcoins estiver desligado no banco, o saldo é 0. O ranking de outras pessoas ainda mostra 0.
 const SALDO_PADRAO = 0;
 
 // Cores de cada metal: frente, topo (mais claro), lateral (mais escuro) e o brilho interno.
@@ -174,7 +175,7 @@ function Avatar({ nome, fotoUrl }: { nome: string; fotoUrl: string }) {
 export function RankingMoedas() {
   const [aba, setAba] = useState<Aba>("colaboradores");
   const { data: usuario } = useUsuarioLogado();
-  const saldo = SALDO_PADRAO;
+  const { data: saldo = SALDO_PADRAO } = useSaldoOrcoins(usuario?.email ?? "");
 
   const { data: entradas = [], isPending, isError } = useQuery<EntradaRanking[]>({
     queryKey: ["ranking-moedas", aba],

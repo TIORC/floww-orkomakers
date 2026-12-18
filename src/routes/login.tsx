@@ -8,6 +8,7 @@ import { LayoutAcesso } from "@/components/login/layout-acesso";
 import { TelaCarregamento } from "@/components/login/tela-carregamento";
 import { emailPermitido, MENSAGEM_DOMINIO_EMAIL } from "@/lib/dominios-email";
 import { registrarAtividadeConta } from "@/lib/logs-do-sistema";
+import { registrarAcessoDiarioOrcoins } from "@/lib/orcoins";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -85,6 +86,7 @@ function LoginPage() {
       return;
     }
     await registrarAtividadeConta("Entrou no sistema");
+    await registrarAcessoDiarioOrcoins();
     await abrirPainel();
   }
 

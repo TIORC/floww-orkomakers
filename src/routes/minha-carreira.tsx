@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
+import { DescritivosCargo } from "@/components/carreira/descritivos-cargo";
 import { CartaoCarreira } from "@/components/carreira/cartao-carreira";
 import { PainelSidebar } from "@/components/painel/painel-sidebar";
 import { buscarColaborador } from "@/lib/colaborador-detalhe";
@@ -100,6 +101,10 @@ function MinhaCarreiraPage() {
           />
           </div>
         )}
+
+        <DescritivosCargo
+          cargosDaPessoa={[etapas[etapas.length - 1]?.cargo ?? "", usuario?.cargo ?? "", usuario?.cargoVisivel ?? ""]}
+        />
       </main>
     </div>
   );

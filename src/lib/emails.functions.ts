@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { ORCOINS_ENVIAR_FEEDBACK } from "@/lib/orcoins";
 import { emailPermitido } from "@/lib/dominios-email";
 import { emailValido, enviarERegistrar, enviarSemInterromper, escapar, getAdmin, layout } from "./emails.server";
 
@@ -59,6 +60,18 @@ export const criarFeedback = createServerFn({ method: "POST" })
       });
     } catch (e) {
       console.error(`[feedback] notificação ${fb.id}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    // Orcoins por enviar feedback. O banco ignora enquanto o sistema de Orcoins estiver desligado.
+    try {
+      const admin = (await getAdmin()) as unknown as SupabaseClient<any>;
+      await admin.rpc("orcoins_conceder", {
+        p_email: autorEmail,
+        p_acao: "Enviar Feedback",
+        p_pontos: ORCOINS_ENVIAR_FEEDBACK,
+        p_chave: `feedback:${fb.id}`,
+      });
+    } catch (e) {
+      console.error(`[orcoins] feedback ${fb.id}: ${e instanceof Error ? e.message : String(e)}`);
     }
     // O feedback já está salvo: se o e-mail falhar, a pessoa não deve ver erro nem reenviar (duplicaria o feedback).
     const status = await enviarSemInterromper({
