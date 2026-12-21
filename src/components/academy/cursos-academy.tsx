@@ -1,16 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import {
-  Award,
-  CheckCircle2,
-  Circle,
-  GraduationCap,
-  PlayCircle,
-  Send,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+import { Award, CheckCircle2, Circle, GraduationCap, PlayCircle, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { CertificadoDialog } from "@/components/academy/certificado";
@@ -40,6 +31,11 @@ import { cn } from "@/lib/utils";
 
 // A tipagem gerada do banco ainda não inclui colaboradores_importados.
 const db = supabase as unknown as SupabaseClient<any>;
+
+// Cursos obrigatórios aparecem primeiro e em vermelho.
+function obrigatorio(c: CursoAcademy) {
+  return /pol[ií]tica da qualidade/i.test(c.titulo);
+}
 
 // Vitrine de cursos da Academy: um curso em destaque, os demais em cartões, e um modal grande para assistir
 // (vídeos à esquerda, comentários da aula à direita).
@@ -105,7 +101,7 @@ export function CursosAcademy() {
     setAulaAtivaId((c.aulas.find((a) => !feitas.has(a.id)) ?? c.aulas[0])?.id ?? null);
   }
 
-  const [destaque, ...demais] = visiveis;
+  const ordenados = [...visiveis].sort((a, b) => Number(obrigatorio(b)) - Number(obrigatorio(a)));
 
   return (
     <section aria-labelledby="cursos-academy-titulo" className="mt-10 w-full">
@@ -123,98 +119,78 @@ export function CursosAcademy() {
         <p className="mt-6 text-sm text-white/80">Carregando...</p>
       ) : cursos.isError ? (
         <p className="mt-6 text-sm text-white/80">Nada no momento.</p>
-      ) : !destaque ? (
+      ) : ordenados.length === 0 ? (
         <p className="mt-6 text-sm text-white/80">Nenhum curso disponível no momento.</p>
       ) : (
         <>
-          <button
-            type="button"
-            onClick={() => abrir(destaque)}
-            className="group mt-6 grid w-full overflow-hidden rounded-2xl border border-brand/40 bg-panel text-left shadow-xl transition hover:border-brand md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"
-          >
-            <div className="relative aspect-video bg-panel-active md:aspect-auto md:min-h-[17rem]">
-              {capaDoCurso(destaque) ? (
-                <img
-                  src={capaDoCurso(destaque) ?? ""}
-                  alt=""
-                  className="absolute inset-0 size-full object-cover transition duration-300 group-hover:scale-105"
-                />
-              ) : null}
-              <span className="absolute inset-0 flex items-center justify-center bg-black/30 transition group-hover:bg-black/10">
-                <PlayCircle className="size-16 text-white drop-shadow-lg" aria-hidden />
-              </span>
-            </div>
-            <div className="flex flex-col justify-center gap-3 p-6 sm:p-8">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-brand px-3 py-1 text-xs font-bold text-slate-900">
-                <Sparkles className="size-3.5" aria-hidden /> Em destaque
-              </span>
-              {destaque.categoria ? (
-                <span className="text-xs font-semibold uppercase tracking-[0.1em] text-panel-text">
-                  {destaque.categoria}
-                </span>
-              ) : null}
-              <h3 className="font-display text-2xl font-bold text-white">{destaque.titulo}</h3>
-              {destaque.descricao ? (
-                <p className="line-clamp-3 text-sm text-white/80">{destaque.descricao}</p>
-              ) : null}
-              <p className="text-xs text-white/70">
-                {destaque.aulas.length} {destaque.aulas.length === 1 ? "aula" : "aulas"}
-                {destaque.cargaHorariaMin ? ` · ${textoDuracao(destaque.cargaHorariaMin)}` : ""}
-                {destaque.instrutor ? ` · ${destaque.instrutor}` : ""}
-              </p>
-              <ProgressoBarra
-                percentual={progresso(destaque).percentual}
-                concluido={certificados.data?.some((x) => x.cursoId === destaque.id) ?? false}
-              />
-              <span className="mt-1 inline-flex w-fit items-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-slate-900 transition group-hover:brightness-110">
-                <PlayCircle className="size-4" aria-hidden /> Assistir agora
-              </span>
-            </div>
-          </button>
-
-          {demais.length > 0 ? (
+          {ordenados.length > 0 ? (
             <ul className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {demais.map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => abrir(c)}
-                    className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-panel-active bg-panel text-left shadow-lg transition hover:-translate-y-0.5 hover:border-brand/60"
-                  >
-                    <div className="relative aspect-video bg-panel-active">
-                      {capaDoCurso(c) ? (
-                        <img
-                          src={capaDoCurso(c) ?? ""}
-                          alt=""
-                          loading="lazy"
-                          className="absolute inset-0 size-full object-cover"
-                        />
-                      ) : null}
-                      <span className="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 transition group-hover:opacity-100">
-                        <PlayCircle className="size-12 text-white" aria-hidden />
-                      </span>
-                    </div>
-                    <div className="flex flex-1 flex-col gap-2 p-4">
-                      {c.categoria ? (
-                        <span className="text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-panel-text">
-                          {c.categoria}
+              {ordenados.map((c) => {
+                const concluido =
+                  progresso(c).percentual === 100 ||
+                  (certificados.data?.some((x) => x.cursoId === c.id) ?? false);
+                return (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      onClick={() => abrir(c)}
+                      className={cn(
+                        "group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border bg-panel text-left shadow-lg transition hover:-translate-y-0.5",
+                        obrigatorio(c) && !concluido
+                          ? "border-red-600 hover:border-red-500"
+                          : "border-panel-active hover:border-brand/60",
+                      )}
+                    >
+                      {concluido ? (
+                        <span
+                          aria-label="Concluído"
+                          className="absolute right-0 top-0 z-10 flex size-28 items-start justify-end overflow-hidden"
+                        >
+                          <span className="absolute right-[-2.1rem] top-[1.6rem] w-40 rotate-45 bg-green-600 py-1 text-center text-xs font-bold uppercase tracking-wide text-white shadow-md">
+                            Concluído
+                          </span>
                         </span>
                       ) : null}
-                      <h3 className="line-clamp-2 font-semibold text-white">{c.titulo}</h3>
-                      <p className="text-xs text-white/70">
-                        {c.aulas.length} {c.aulas.length === 1 ? "aula" : "aulas"}
-                        {c.cargaHorariaMin ? ` · ${textoDuracao(c.cargaHorariaMin)}` : ""}
-                      </p>
-                      <div className="mt-auto pt-2">
-                        <ProgressoBarra
-                          percentual={progresso(c).percentual}
-                          concluido={certificados.data?.some((x) => x.cursoId === c.id) ?? false}
-                        />
+                      <div className="relative aspect-video bg-panel-active">
+                        {capaDoCurso(c) ? (
+                          <img
+                            src={capaDoCurso(c) ?? ""}
+                            alt=""
+                            loading="lazy"
+                            className="absolute inset-0 size-full object-cover"
+                          />
+                        ) : null}
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 transition group-hover:opacity-100">
+                          <PlayCircle className="size-12 text-white" aria-hidden />
+                        </span>
                       </div>
-                    </div>
-                  </button>
-                </li>
-              ))}
+                      <div className="flex flex-1 flex-col gap-2 p-4">
+                        {obrigatorio(c) && !concluido ? (
+                          <span className="inline-flex w-fit items-center rounded-full bg-red-600 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">
+                            Obrigatório
+                          </span>
+                        ) : null}
+                        {c.categoria ? (
+                          <span className="text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-panel-text">
+                            {c.categoria}
+                          </span>
+                        ) : null}
+                        <h3 className="line-clamp-2 font-semibold text-white">{c.titulo}</h3>
+                        <p className="text-xs text-white/70">
+                          {c.aulas.length} {c.aulas.length === 1 ? "aula" : "aulas"}
+                          {c.cargaHorariaMin ? ` · ${textoDuracao(c.cargaHorariaMin)}` : ""}
+                        </p>
+                        <div className="mt-auto pt-2">
+                          <ProgressoBarra
+                            percentual={progresso(c).percentual}
+                            concluido={certificados.data?.some((x) => x.cursoId === c.id) ?? false}
+                          />
+                        </div>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           ) : null}
         </>
@@ -251,7 +227,11 @@ export function CursosAcademy() {
           ) : null}
         </DialogContent>
       </Dialog>
-      <CertificadoDialog certificado={certificado} onFechar={() => setCertificado(null)} />
+      <CertificadoDialog
+        certificado={certificado}
+        modelo={visiveis.find((c) => c.id === certificado?.cursoId)?.modeloCertificado ?? null}
+        onFechar={() => setCertificado(null)}
+      />
     </section>
   );
 }

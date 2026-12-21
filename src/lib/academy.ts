@@ -23,7 +23,43 @@ export type ResultadoQuiz = {
   notaMinima: number;
 };
 
+// Modelo visual do certificado de um curso. Sem modelo, vale o certificado padrão.
+export type ModeloCertificado = {
+  estilo: "iso";
+  subtitulo: string;
+  temas: string;
+  assinanteNome: string;
+  assinanteCargo: string;
+  assinaturaUrl: string;
+};
+
+export const MODELO_ISO_PADRAO: ModeloCertificado = {
+  estilo: "iso",
+  subtitulo: "Inscrição Aberta",
+  temas:
+    "O que ISO; Princípios da qualidade; Requisitos e suas particularidades; 4. Contexto da Organização; 5. Liderança; 6 Planejamento; 7 apoio; 8 Operação ; 9 Avaliação de Desempenho; 10 Melhorias; Declarações Institucionais Orcoma Contabilidade; Politica da qualidade Orcoma;",
+  assinanteNome: "Olandson de Jesus",
+  assinanteCargo: "Gestor de Qualidade Orcoma",
+  assinaturaUrl: "",
+};
+
+function lerModelo(v: unknown): ModeloCertificado | null {
+  if (!v || typeof v !== "object") return null;
+  const m = v as Record<string, unknown>;
+  if (m["estilo"] !== "iso") return null;
+  const t = (k: string) => (typeof m[k] === "string" ? (m[k] as string) : "");
+  return {
+    estilo: "iso",
+    subtitulo: t("subtitulo"),
+    temas: t("temas"),
+    assinanteNome: t("assinanteNome"),
+    assinanteCargo: t("assinanteCargo"),
+    assinaturaUrl: t("assinaturaUrl"),
+  };
+}
+
 export type CursoAcademy = {
+  modeloCertificado: ModeloCertificado | null;
   id: string;
   titulo: string;
   descricao: string;
@@ -98,6 +134,7 @@ function lerCurso(c: Linha): CursoAcademy {
     publicado: Boolean(c["publicado"]),
     notaMinima: Number(c["nota_minima"] ?? 70),
     capaUrl: c["capa_url"] ?? "",
+    modeloCertificado: lerModelo(c["certificado_modelo"]),
     perguntas: ((c["academy_perguntas"] ?? []) as Linha[])
       .map((p) => ({
         id: p["id"],
@@ -124,7 +161,7 @@ export async function listarCursos(): Promise<CursoAcademy[]> {
   const { data, error } = await db
     .from("academy_cursos")
     .select(
-      "id, titulo, descricao, categoria, instrutor, carga_horaria_min, publicado, nota_minima, capa_url, criado_em, academy_aulas(id, titulo, descricao, youtube_id, duracao_min, ordem), academy_perguntas(id, enunciado, opcoes, ordem)",
+      "id, titulo, descricao, categoria, instrutor, carga_horaria_min, publicado, nota_minima, capa_url, certificado_modelo, criado_em, academy_aulas(id, titulo, descricao, youtube_id, duracao_min, ordem), academy_perguntas(id, enunciado, opcoes, ordem)",
     )
     .order("criado_em", { ascending: false });
   if (error) throw error;
@@ -160,6 +197,7 @@ export async function salvarCurso(id: string | null, curso: DadosCurso) {
     publicado: curso.publicado,
     nota_minima: curso.notaMinima,
     capa_url: curso.capaUrl,
+    certificado_modelo: curso.modeloCertificado,
   };
   let cursoId = id;
   if (cursoId) {

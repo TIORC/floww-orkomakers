@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { FolhaCertificado } from "@/components/academy/certificado";
 import { PainelSidebar } from "@/components/painel/painel-sidebar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -21,7 +22,9 @@ import {
   listarGabaritos,
   salvarCurso,
   textoDuracao,
+  MODELO_ISO_PADRAO,
   type CursoAcademy,
+  type ModeloCertificado,
 } from "@/lib/academy";
 
 export const Route = createFileRoute("/gestao-academy")({
@@ -39,6 +42,7 @@ type AulaForm = {
 };
 type PerguntaForm = { enunciado: string; opcoes: string[]; correta: number };
 type CursoForm = {
+  modelo: ModeloCertificado | null;
   capaUrl: string;
   notaMinima: string;
   perguntas: PerguntaForm[];
@@ -54,6 +58,7 @@ type CursoForm = {
 const PERGUNTA_VAZIA: PerguntaForm = { enunciado: "", opcoes: ["", ""], correta: 0 };
 const AULA_VAZIA: AulaForm = { id: null, titulo: "", descricao: "", link: "", duracaoMin: "" };
 const CURSO_VAZIO: CursoForm = {
+  modelo: null,
   titulo: "",
   descricao: "",
   categoria: "",
@@ -68,6 +73,7 @@ const CURSO_VAZIO: CursoForm = {
 
 function formDoCurso(c: CursoAcademy, gabaritos: Record<string, number>): CursoForm {
   return {
+    modelo: c.modeloCertificado,
     titulo: c.titulo,
     descricao: c.descricao,
     categoria: c.categoria,
@@ -153,6 +159,7 @@ function GestaoAcademyPage() {
         instrutor: form.instrutor.trim(),
         cargaHorariaMin: Number(form.cargaHorariaMin) || 0,
         capaUrl: form.capaUrl,
+        modeloCertificado: form.modelo,
         publicado: form.publicado,
         notaMinima,
         aulas,
@@ -365,6 +372,12 @@ function GestaoAcademyPage() {
                 url={editando.form.capaUrl}
                 primeiraAula={extrairYoutubeId(editando.form.aulas[0]?.link ?? "")}
                 onMudar={(url) => mudarForm({ capaUrl: url })}
+              />
+              <EditorCertificado
+                modelo={editando.form.modelo}
+                titulo={editando.form.titulo}
+                cargaHorariaMin={Number(editando.form.cargaHorariaMin) || 0}
+                onMudar={(modelo) => mudarForm({ modelo })}
               />
               <label className="grid gap-1.5 text-sm font-semibold text-foreground">
                 Descrição
@@ -707,6 +720,136 @@ function CampoCapa({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+// Modelo do certificado do curso, com prévia ao vivo (nome de exemplo no lugar de quem concluir).
+function EditorCertificado({
+  modelo,
+  titulo,
+  cargaHorariaMin,
+  onMudar,
+}: {
+  modelo: ModeloCertificado | null;
+  titulo: string;
+  cargaHorariaMin: number;
+  onMudar: (m: ModeloCertificado | null) => void;
+}) {
+  const [enviando, setEnviando] = useState(false);
+
+  async function enviarAssinatura(arquivo: File | undefined) {
+    if (!arquivo || !modelo) return;
+    if (!(TIPOS_CAPA as readonly string[]).includes(arquivo.type) || arquivo.size > LIMITE_CAPA) {
+      toast.error("Use uma imagem JPG, PNG ou WebP de até 5 MB.");
+      return;
+    }
+    setEnviando(true);
+    try {
+      const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[arquivo.type] ?? "png";
+      const caminho = `assinaturas/${crypto.randomUUID()}.${ext}`;
+      const { error } = await supabase.storage
+        .from("academy-capas")
+        .upload(caminho, arquivo, { contentType: arquivo.type, upsert: false });
+      if (error) throw error;
+      onMudar({
+        ...modelo,
+        assinaturaUrl: supabase.storage.from("academy-capas").getPublicUrl(caminho).data.publicUrl,
+      });
+    } catch (erro) {
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível enviar a assinatura.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-3 rounded-xl border border-panel-active p-4">
+      <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <input
+          type="checkbox"
+          checked={modelo !== null}
+          onChange={(e) => onMudar(e.target.checked ? { ...MODELO_ISO_PADRAO } : null)}
+        />
+        Usar certificado no modelo ISO (faixa azul, selo, logo e assinatura)
+      </label>
+      {modelo ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-1.5 text-sm font-semibold text-foreground">
+              Linha abaixo do título
+              <Input
+                value={modelo.subtitulo}
+                onChange={(e) => onMudar({ ...modelo, subtitulo: e.target.value })}
+                placeholder="Ex.: Inscrição Aberta"
+              />
+            </label>
+            <label className="grid gap-1.5 text-sm font-semibold text-foreground">
+              Nome de quem assina
+              <Input
+                value={modelo.assinanteNome}
+                onChange={(e) => onMudar({ ...modelo, assinanteNome: e.target.value })}
+              />
+            </label>
+            <label className="grid gap-1.5 text-sm font-semibold text-foreground">
+              Cargo de quem assina
+              <Input
+                value={modelo.assinanteCargo}
+                onChange={(e) => onMudar({ ...modelo, assinanteCargo: e.target.value })}
+              />
+            </label>
+            <div className="grid gap-1.5 text-sm font-semibold text-foreground">
+              Imagem da assinatura
+              <div className="flex items-center gap-3">
+                <label className="inline-flex cursor-pointer rounded-lg border border-brand px-3 py-1.5 text-sm font-semibold text-brand">
+                  {enviando ? "Enviando..." : modelo.assinaturaUrl ? "Trocar" : "Enviar"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={enviando}
+                    className="sr-only"
+                    onChange={(e) => {
+                      void enviarAssinatura(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {modelo.assinaturaUrl ? (
+                  <button
+                    type="button"
+                    className="text-xs underline"
+                    onClick={() => onMudar({ ...modelo, assinaturaUrl: "" })}
+                  >
+                    Remover
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </div>
+          <label className="grid gap-1.5 text-sm font-semibold text-foreground">
+            Temas abordados
+            <Textarea
+              rows={3}
+              value={modelo.temas}
+              onChange={(e) => onMudar({ ...modelo, temas: e.target.value })}
+              placeholder="O que ISO; Princípios da qualidade; Requisitos; ..."
+            />
+          </label>
+          <p className="text-sm font-semibold text-foreground">Prévia</p>
+          <FolhaCertificado
+            modelo={modelo}
+            certificado={{
+              id: "previa",
+              cursoId: "previa",
+              nome: "Nome do Colaborador",
+              cursoTitulo: titulo || "Título do curso",
+              cargaHorariaMin,
+              codigo: "PREVIA",
+              emitidoEm: new Date().toISOString(),
+            }}
+          />
+        </>
+      ) : null}
     </div>
   );
 }
