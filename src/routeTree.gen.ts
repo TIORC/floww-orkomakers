@@ -53,7 +53,7 @@ import { Route as TesteDiscRouteImport } from './routes/teste-disc'
 import { Route as VagasRouteImport } from './routes/vagas'
 import { Route as GamificacaoHistoricoRouteImport } from './routes/gamificacao.historico'
 import { Route as InscricaoVagaIdRouteImport } from './routes/inscricao.$vagaId'
-import { Route as PlanosDesenvolvimentoGestaoRouteImport } from './routes/planos-desenvolvimento.gestao'
+import { Route as PlanosDesenvolvimentoGestaoRouteImport } from './routes/planos-desenvolvimento_.gestao'
 import { Route as ShopHistoricoRouteImport } from './routes/shop.historico'
 
 const IndexRoute = IndexRouteImport.update({
@@ -279,9 +279,9 @@ const InscricaoVagaIdRoute = InscricaoVagaIdRouteImport.update({
 } as any)
 const PlanosDesenvolvimentoGestaoRoute =
   PlanosDesenvolvimentoGestaoRouteImport.update({
-    id: '/gestao',
-    path: '/gestao',
-    getParentRoute: () => PlanosDesenvolvimentoRoute,
+    id: '/planos-desenvolvimento_/gestao',
+    path: '/planos-desenvolvimento/gestao',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const ShopHistoricoRoute = ShopHistoricoRouteImport.update({
   id: '/shop/historico',
@@ -319,7 +319,7 @@ export interface FileRoutesByFullPath {
   '/pesquisa-rapida': typeof PesquisaRapidaRoute
   '/pesquisa-satisfacao': typeof PesquisaSatisfacaoRoute
   '/planos-carreira': typeof PlanosCarreiraRoute
-  '/planos-desenvolvimento': typeof PlanosDesenvolvimentoRouteWithChildren
+  '/planos-desenvolvimento': typeof PlanosDesenvolvimentoRoute
   '/processos-seletivos': typeof ProcessosSeletivosRoute
   '/programacao-ferias': typeof ProgramacaoFeriasRoute
   '/reconhecimentos': typeof ReconhecimentosRoute
@@ -367,7 +367,7 @@ export interface FileRoutesByTo {
   '/pesquisa-rapida': typeof PesquisaRapidaRoute
   '/pesquisa-satisfacao': typeof PesquisaSatisfacaoRoute
   '/planos-carreira': typeof PlanosCarreiraRoute
-  '/planos-desenvolvimento': typeof PlanosDesenvolvimentoRouteWithChildren
+  '/planos-desenvolvimento': typeof PlanosDesenvolvimentoRoute
   '/processos-seletivos': typeof ProcessosSeletivosRoute
   '/programacao-ferias': typeof ProgramacaoFeriasRoute
   '/reconhecimentos': typeof ReconhecimentosRoute
@@ -416,7 +416,7 @@ export interface FileRoutesById {
   '/pesquisa-rapida': typeof PesquisaRapidaRoute
   '/pesquisa-satisfacao': typeof PesquisaSatisfacaoRoute
   '/planos-carreira': typeof PlanosCarreiraRoute
-  '/planos-desenvolvimento': typeof PlanosDesenvolvimentoRouteWithChildren
+  '/planos-desenvolvimento': typeof PlanosDesenvolvimentoRoute
   '/processos-seletivos': typeof ProcessosSeletivosRoute
   '/programacao-ferias': typeof ProgramacaoFeriasRoute
   '/reconhecimentos': typeof ReconhecimentosRoute
@@ -431,7 +431,7 @@ export interface FileRoutesById {
   '/vagas': typeof VagasRoute
   '/gamificacao/historico': typeof GamificacaoHistoricoRoute
   '/inscricao/$vagaId': typeof InscricaoVagaIdRoute
-  '/planos-desenvolvimento/gestao': typeof PlanosDesenvolvimentoGestaoRoute
+  '/planos-desenvolvimento_/gestao': typeof PlanosDesenvolvimentoGestaoRoute
   '/shop/historico': typeof ShopHistoricoRoute
 }
 export interface FileRouteTypes {
@@ -577,7 +577,7 @@ export interface FileRouteTypes {
     | '/vagas'
     | '/gamificacao/historico'
     | '/inscricao/$vagaId'
-    | '/planos-desenvolvimento/gestao'
+    | '/planos-desenvolvimento_/gestao'
     | '/shop/historico'
   fileRoutesById: FileRoutesById
 }
@@ -611,7 +611,7 @@ export interface RootRouteChildren {
   PesquisaRapidaRoute: typeof PesquisaRapidaRoute
   PesquisaSatisfacaoRoute: typeof PesquisaSatisfacaoRoute
   PlanosCarreiraRoute: typeof PlanosCarreiraRoute
-  PlanosDesenvolvimentoRoute: typeof PlanosDesenvolvimentoRouteWithChildren
+  PlanosDesenvolvimentoRoute: typeof PlanosDesenvolvimentoRoute
   ProcessosSeletivosRoute: typeof ProcessosSeletivosRoute
   ProgramacaoFeriasRoute: typeof ProgramacaoFeriasRoute
   ReconhecimentosRoute: typeof ReconhecimentosRoute
@@ -625,6 +625,7 @@ export interface RootRouteChildren {
   TesteDiscRoute: typeof TesteDiscRoute
   VagasRoute: typeof VagasRoute
   InscricaoVagaIdRoute: typeof InscricaoVagaIdRoute
+  PlanosDesenvolvimentoGestaoRoute: typeof PlanosDesenvolvimentoGestaoRoute
   ShopHistoricoRoute: typeof ShopHistoricoRoute
 }
 
@@ -938,12 +939,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InscricaoVagaIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/planos-desenvolvimento/gestao': {
-      id: '/planos-desenvolvimento/gestao'
-      path: '/gestao'
+    '/planos-desenvolvimento_/gestao': {
+      id: '/planos-desenvolvimento_/gestao'
+      path: '/planos-desenvolvimento/gestao'
       fullPath: '/planos-desenvolvimento/gestao'
       preLoaderRoute: typeof PlanosDesenvolvimentoGestaoRouteImport
-      parentRoute: typeof PlanosDesenvolvimentoRoute
+      parentRoute: typeof rootRouteImport
     }
     '/shop/historico': {
       id: '/shop/historico'
@@ -966,19 +967,6 @@ const GamificacaoRouteChildren: GamificacaoRouteChildren = {
 const GamificacaoRouteWithChildren = GamificacaoRoute._addFileChildren(
   GamificacaoRouteChildren,
 )
-
-interface PlanosDesenvolvimentoRouteChildren {
-  PlanosDesenvolvimentoGestaoRoute: typeof PlanosDesenvolvimentoGestaoRoute
-}
-
-const PlanosDesenvolvimentoRouteChildren: PlanosDesenvolvimentoRouteChildren = {
-  PlanosDesenvolvimentoGestaoRoute: PlanosDesenvolvimentoGestaoRoute,
-}
-
-const PlanosDesenvolvimentoRouteWithChildren =
-  PlanosDesenvolvimentoRoute._addFileChildren(
-    PlanosDesenvolvimentoRouteChildren,
-  )
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -1010,7 +998,7 @@ const rootRouteChildren: RootRouteChildren = {
   PesquisaRapidaRoute: PesquisaRapidaRoute,
   PesquisaSatisfacaoRoute: PesquisaSatisfacaoRoute,
   PlanosCarreiraRoute: PlanosCarreiraRoute,
-  PlanosDesenvolvimentoRoute: PlanosDesenvolvimentoRouteWithChildren,
+  PlanosDesenvolvimentoRoute: PlanosDesenvolvimentoRoute,
   ProcessosSeletivosRoute: ProcessosSeletivosRoute,
   ProgramacaoFeriasRoute: ProgramacaoFeriasRoute,
   ReconhecimentosRoute: ReconhecimentosRoute,
@@ -1024,6 +1012,7 @@ const rootRouteChildren: RootRouteChildren = {
   TesteDiscRoute: TesteDiscRoute,
   VagasRoute: VagasRoute,
   InscricaoVagaIdRoute: InscricaoVagaIdRoute,
+  PlanosDesenvolvimentoGestaoRoute: PlanosDesenvolvimentoGestaoRoute,
   ShopHistoricoRoute: ShopHistoricoRoute,
 }
 export const routeTree = rootRouteImport

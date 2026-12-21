@@ -71,6 +71,13 @@ const SECOES_PRINCIPAIS: Secao[] = [
             icon: CalendarClock,
             to: "/planos-desenvolvimento",
           },
+          // Só Gestores para cima.
+          {
+            label: "Gestão dos Planos de Desenvolvimento",
+            icon: Settings,
+            to: "/planos-desenvolvimento/gestao",
+            somenteGestao: true,
+          },
         ],
       },
       { label: "Reuniões 1:1", icon: UsersRound, to: "/reunioes-1-1" },
@@ -194,11 +201,6 @@ const SECOES_RH: Secao[] = [
     itens: [{ label: "Gestão dos Feedbacks", icon: Settings }],
   },
   {
-    titulo: "Gestão dos Planos de Desenvolvimento",
-    icone: CalendarClock,
-    itens: [{ label: "Gestão dos Planos de Desenvolvimento", icon: Settings }],
-  },
-  {
     titulo: "Planos de Carreira",
     icone: GitFork,
     itens: [{ label: "Plano de Carreira em Y", icon: GitFork, to: "/planos-carreira" }],
@@ -277,8 +279,15 @@ function ItemMenuView({ item }: { item: ItemMenu }) {
   );
 }
 
+// Remove os itens (e submenus) que o usuário não pode ver.
+function filtrarItens(itens: ItemMenu[], verGestao: boolean): ItemMenu[] {
+  return itens
+    .filter((item) => !item.somenteGestao || verGestao)
+    .map((item) => (item.filhos ? { ...item, filhos: filtrarItens(item.filhos, verGestao) } : item));
+}
+
 function MenuSecao({ secao, verGestao }: { secao: Secao; verGestao: boolean }) {
-  const itensVisiveis = secao.itens.filter((item) => !item.somenteGestao || verGestao);
+  const itensVisiveis = filtrarItens(secao.itens, verGestao);
   const Icone = secao.icone;
   const caminho = useLocation({ select: (local) => local.pathname });
   // A seção fica destacada quando a página atual é um dos seus itens

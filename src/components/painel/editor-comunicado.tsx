@@ -100,11 +100,23 @@ function Barra({ editor }: { editor: Editor }) {
         : "p";
 
   return (
-    <div role="toolbar" aria-label="Formatação do texto" className="flex flex-wrap items-center gap-1 border-b border-panel-active px-3 py-2">
-      <Botao titulo="Desfazer (Ctrl+Z)" onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()}>
+    <div
+      role="toolbar"
+      aria-label="Formatação do texto"
+      className="flex flex-wrap items-center gap-1 border-b border-panel-active px-3 py-2"
+    >
+      <Botao
+        titulo="Desfazer (Ctrl+Z)"
+        onClick={() => editor.chain().focus().undo().run()}
+        disabled={!editor.can().undo()}
+      >
         <Undo2 className="size-4" aria-hidden />
       </Botao>
-      <Botao titulo="Refazer (Ctrl+Y)" onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()}>
+      <Botao
+        titulo="Refazer (Ctrl+Y)"
+        onClick={() => editor.chain().focus().redo().run()}
+        disabled={!editor.can().redo()}
+      >
         <Redo2 className="size-4" aria-hidden />
       </Botao>
       <Separador />
@@ -126,45 +138,96 @@ function Barra({ editor }: { editor: Editor }) {
         ))}
       </select>
       <Separador />
-      <Botao titulo="Negrito (Ctrl+B)" ativo={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
+      <Botao
+        titulo="Negrito (Ctrl+B)"
+        ativo={editor.isActive("bold")}
+        onClick={() => editor.chain().focus().toggleBold().run()}
+      >
         <Bold className="size-4" aria-hidden />
       </Botao>
-      <Botao titulo="Itálico (Ctrl+I)" ativo={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
+      <Botao
+        titulo="Itálico (Ctrl+I)"
+        ativo={editor.isActive("italic")}
+        onClick={() => editor.chain().focus().toggleItalic().run()}
+      >
         <Italic className="size-4" aria-hidden />
       </Botao>
-      <Botao titulo="Sublinhado (Ctrl+U)" ativo={editor.isActive("underline")} onClick={() => editor.chain().focus().toggleUnderline().run()}>
+      <Botao
+        titulo="Sublinhado (Ctrl+U)"
+        ativo={editor.isActive("underline")}
+        onClick={() => editor.chain().focus().toggleUnderline().run()}
+      >
         <UnderlineIcon className="size-4" aria-hidden />
       </Botao>
-      <Botao titulo="Tachado (Ctrl+Shift+S)" ativo={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()}>
+      <Botao
+        titulo="Tachado (Ctrl+Shift+S)"
+        ativo={editor.isActive("strike")}
+        onClick={() => editor.chain().focus().toggleStrike().run()}
+      >
         <Strikethrough className="size-4" aria-hidden />
       </Botao>
-      <Botao titulo="Link (Ctrl+K)" ativo={editor.isActive("link")} onClick={() => abrirLink(editor)}>
+      <Botao
+        titulo="Link (Ctrl+K)"
+        ativo={editor.isActive("link")}
+        onClick={() => abrirLink(editor)}
+      >
         <LinkIcon className="size-4" aria-hidden />
       </Botao>
       <Separador />
-      <Botao titulo="Alinhar à esquerda" ativo={editor.isActive({ textAlign: "left" })} onClick={() => editor.chain().focus().setTextAlign("left").run()}>
+      <Botao
+        titulo="Alinhar à esquerda"
+        ativo={editor.isActive({ textAlign: "left" })}
+        onClick={() => editor.chain().focus().setTextAlign("left").run()}
+      >
         <AlignLeft className="size-4" aria-hidden />
       </Botao>
-      <Botao titulo="Centralizar" ativo={editor.isActive({ textAlign: "center" })} onClick={() => editor.chain().focus().setTextAlign("center").run()}>
+      <Botao
+        titulo="Centralizar"
+        ativo={editor.isActive({ textAlign: "center" })}
+        onClick={() => editor.chain().focus().setTextAlign("center").run()}
+      >
         <AlignCenter className="size-4" aria-hidden />
       </Botao>
-      <Botao titulo="Alinhar à direita" ativo={editor.isActive({ textAlign: "right" })} onClick={() => editor.chain().focus().setTextAlign("right").run()}>
+      <Botao
+        titulo="Alinhar à direita"
+        ativo={editor.isActive({ textAlign: "right" })}
+        onClick={() => editor.chain().focus().setTextAlign("right").run()}
+      >
         <AlignRight className="size-4" aria-hidden />
       </Botao>
-      <Botao titulo="Justificar" ativo={editor.isActive({ textAlign: "justify" })} onClick={() => editor.chain().focus().setTextAlign("justify").run()}>
+      <Botao
+        titulo="Justificar"
+        ativo={editor.isActive({ textAlign: "justify" })}
+        onClick={() => editor.chain().focus().setTextAlign("justify").run()}
+      >
         <AlignJustify className="size-4" aria-hidden />
       </Botao>
       <Separador />
-      <Botao titulo="Lista com marcadores (Ctrl+Shift+8)" ativo={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>
+      <Botao
+        titulo="Lista com marcadores (Ctrl+Shift+8)"
+        ativo={editor.isActive("bulletList")}
+        onClick={() => editor.chain().focus().toggleBulletList().run()}
+      >
         <List className="size-4" aria-hidden />
       </Botao>
-      <Botao titulo="Lista numerada (Ctrl+Shift+7)" ativo={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
+      <Botao
+        titulo="Lista numerada (Ctrl+Shift+7)"
+        ativo={editor.isActive("orderedList")}
+        onClick={() => editor.chain().focus().toggleOrderedList().run()}
+      >
         <ListOrdered className="size-4" aria-hidden />
       </Botao>
-      <Botao titulo="Citação (Ctrl+Shift+B)" ativo={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
+      <Botao
+        titulo="Citação (Ctrl+Shift+B)"
+        ativo={editor.isActive("blockquote")}
+        onClick={() => editor.chain().focus().toggleBlockquote().run()}
+      >
         <Quote className="size-4" aria-hidden />
       </Botao>
-      <Botao titulo="Linha horizontal" onClick={() => editor.chain().focus().setHorizontalRule().run()}>
+      <Botao
+        titulo="Linha horizontal"
+        onClick={() => editor.chain().focus().setHorizontalRule().run()}
+      >
         <Minus className="size-4" aria-hidden />
       </Botao>
       <Separador />
@@ -182,19 +245,25 @@ export function EditorComunicado({
   valorInicial,
   onChange,
   onEditor,
+  placeholder = "Escreva aqui o comunicado...",
 }: {
   valorInicial?: string;
   onChange: (editor: Editor) => void;
   onEditor?: (editor: Editor) => void;
+  placeholder?: string;
 }) {
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
       Underline,
-      Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { target: "_blank", rel: "noopener noreferrer" } }),
+      Link.configure({
+        openOnClick: false,
+        autolink: true,
+        HTMLAttributes: { target: "_blank", rel: "noopener noreferrer" },
+      }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
-      Placeholder.configure({ placeholder: "Escreva aqui o comunicado..." }),
+      Placeholder.configure({ placeholder }),
     ],
     content: valorInicial ?? "",
     editorProps: {
