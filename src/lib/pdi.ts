@@ -231,3 +231,36 @@ export async function listarPdiLiderado(email: string): Promise<PlanoLiderado[]>
     };
   });
 }
+
+// Gestor exclui o PDI de um liderado e informa o motivo. O colaborador passa a ver o motivo em Exclusões.
+export async function excluirPdiLiderado(planoId: string, motivo: string) {
+  const { error } = await db.rpc("excluir_pdi_liderado", { p_plano_id: planoId, p_motivo: motivo });
+  if (error) throw error;
+}
+
+export type ExclusaoPdi = {
+  id: string;
+  planoTitulo: string;
+  planoCategoria: string | null;
+  motivo: string;
+  gestorEmail: string;
+  excluidoEm: string;
+};
+
+// PDIs excluídos de um colaborador, com o motivo informado pelo gestor (mais recentes primeiro).
+export async function listarExclusoesPdi(email: string): Promise<ExclusaoPdi[]> {
+  const { data, error } = await db
+    .from("pdi_exclusoes")
+    .select("id, plano_titulo, plano_categoria, motivo, gestor_email, excluido_em")
+    .ilike("colaborador_email", email)
+    .order("excluido_em", { ascending: false });
+  if (error) throw error;
+  return ((data ?? []) as Record<string, string | null>[]).map((e) => ({
+    id: e["id"] ?? "",
+    planoTitulo: e["plano_titulo"] ?? "",
+    planoCategoria: e["plano_categoria"] ?? null,
+    motivo: e["motivo"] ?? "",
+    gestorEmail: e["gestor_email"] ?? "",
+    excluidoEm: e["excluido_em"] ?? "",
+  }));
+}

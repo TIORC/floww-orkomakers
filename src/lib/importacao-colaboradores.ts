@@ -15,7 +15,6 @@ import { emailPermitido, MENSAGEM_DOMINIO_EMAIL } from "@/lib/dominios-email";
 // A tipagem gerada do banco ainda não inclui colaboradores_importados.
 const db = supabase as unknown as SupabaseClient<any>;
 
-
 // Colunas reconhecidas na planilha de importação (mesmas do floww-hr-portal).
 export const COLUNAS_MODELO = [
   "ID",
@@ -136,7 +135,10 @@ function validarCabecalho(indicePorColuna: Map<string, number>) {
   const faltando: string[] = [];
   if (!indicePorColuna.has(chaveColuna("ID"))) faltando.push("ID");
   if (!indicePorColuna.has(chaveColuna("Email"))) faltando.push("Email");
-  if (!indicePorColuna.has(chaveColuna("Nome")) && !indicePorColuna.has(chaveColuna("Nome Completo"))) {
+  if (
+    !indicePorColuna.has(chaveColuna("Nome")) &&
+    !indicePorColuna.has(chaveColuna("Nome Completo"))
+  ) {
     faltando.push("Nome ou Nome Completo");
   }
   if (faltando.length > 0) {
@@ -151,7 +153,10 @@ export function lerPlanilha(arquivo: File) {
     const leitor = new FileReader();
     leitor.onload = () => {
       try {
-        const workbook = XLSX.read(leitor.result as ArrayBuffer, { type: "array", cellDates: true });
+        const workbook = XLSX.read(leitor.result as ArrayBuffer, {
+          type: "array",
+          cellDates: true,
+        });
         const primeiraAba = workbook.SheetNames[0];
         if (!primeiraAba) {
           reject(new Error("Planilha sem abas."));
@@ -169,7 +174,9 @@ export function lerPlanilha(arquivo: File) {
           blankrows: false,
           raw: false,
         });
-        const linhas = matriz.filter((linha): linha is unknown[] => Array.isArray(linha) && !ehLinhaVazia(linha));
+        const linhas = matriz.filter(
+          (linha): linha is unknown[] => Array.isArray(linha) && !ehLinhaVazia(linha),
+        );
         if (linhas.length === 0) {
           resolve([]);
           return;
@@ -188,7 +195,9 @@ export function lerPlanilha(arquivo: File) {
               const indice = indiceDaColuna(indicePorColuna, coluna);
               dados[coluna] = indice === undefined ? "" : normalizarTexto(linha[indice]);
             });
-            dados["Desligamento"] = [dados["Desligamento"], dados[COLUNA_MOTIVO]].filter(Boolean).join(" - ");
+            dados["Desligamento"] = [dados["Desligamento"], dados[COLUNA_MOTIVO]]
+              .filter(Boolean)
+              .join(" - ");
             const nome = dados["Nome Completo"] || dados["Nome"] || "";
             const erros: string[] = [];
             if (!nome) erros.push("Informe o Nome / Nome Completo.");
@@ -345,7 +354,10 @@ export async function listarColaboradoresImportados(
 
   let consulta = db
     .from("colaboradores_importados")
-    .select("id, nome, cargo, cargo_visivel, departamento, gestor_direto, gestor_direto_email, unidade, foto_url, situacao, desligamento, ultimo_dia_trabalhado", { count: "exact" })
+    .select(
+      "id, nome, cargo, cargo_visivel, departamento, gestor_direto, gestor_direto_email, unidade, foto_url, situacao, desligamento, ultimo_dia_trabalhado",
+      { count: "exact" },
+    )
     .order("nome", { ascending: true })
     .order("id", { ascending: true })
     .range(inicio, inicio + COLABORADORES_POR_PAGINA - 1);
@@ -361,6 +373,10 @@ export async function listarColaboradoresImportados(
   if (filtros.setor) consulta = consulta.eq("departamento", filtros.setor);
   if (filtros.gestor) consulta = consulta.eq("gestor_direto", filtros.gestor);
   if (filtros.unidade) consulta = consulta.eq("unidade", filtros.unidade);
+  // Contas de teste (nome com "teste") ficam fora da lista. Mesma regra de ehContaDeTeste.
+  consulta = consulta
+    .or("nome.is.null,nome.not.ilike.%teste%")
+    .or("nome_completo.is.null,nome_completo.not.ilike.%teste%");
 
   const { data, error, count } = await consulta;
   if (error) throw error;
@@ -375,8 +391,16 @@ export async function listarColaboradoresImportados(
     gestorDiretoFotoUrl: "",
     unidade: item["unidade"] ?? "",
     fotoUrl: item["foto_url"] ?? "",
-    inativo: estaDesligado({ situacao: item["situacao"] ?? null, desligamento: item["desligamento"] ?? null, ultimo_dia_trabalhado: item["ultimo_dia_trabalhado"] ?? null }),
-    desativado: estaDesativado({ situacao: item["situacao"] ?? null, desligamento: item["desligamento"] ?? null, ultimo_dia_trabalhado: item["ultimo_dia_trabalhado"] ?? null }),
+    inativo: estaDesligado({
+      situacao: item["situacao"] ?? null,
+      desligamento: item["desligamento"] ?? null,
+      ultimo_dia_trabalhado: item["ultimo_dia_trabalhado"] ?? null,
+    }),
+    desativado: estaDesativado({
+      situacao: item["situacao"] ?? null,
+      desligamento: item["desligamento"] ?? null,
+      ultimo_dia_trabalhado: item["ultimo_dia_trabalhado"] ?? null,
+    }),
   }));
 
   // Foto do gestor: busca só os gestores desta página, pelo nome.
@@ -427,7 +451,8 @@ export async function listarOpcoesFiltro(): Promise<OpcoesFiltro> {
     });
     if (lote.length < TAMANHO_PAGINA_BANCO) break;
   }
-  const ordenar = (valores: Set<string>) => [...valores].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const ordenar = (valores: Set<string>) =>
+    [...valores].sort((a, b) => a.localeCompare(b, "pt-BR"));
   return { setores: ordenar(setores), gestores: ordenar(gestores), unidades: ordenar(unidades) };
 }
 
@@ -462,7 +487,10 @@ export async function listarRankingColaboradores(): Promise<EntradaRanking[]> {
 export async function posicaoNoRanking(nome: string): Promise<number | null> {
   if (!nome) return null;
   const { count, error } = await aplicarSomenteAtivos(
-    db.from("colaboradores_importados").select("id", { count: "exact", head: true }).lt("nome", nome),
+    db
+      .from("colaboradores_importados")
+      .select("id", { count: "exact", head: true })
+      .lt("nome", nome),
   );
   if (error) throw error;
   return (count ?? 0) + 1;

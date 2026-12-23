@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
+import { ehContaDeTeste } from "@/lib/contas-de-teste";
 import { estaDesligado } from "@/lib/desligamento";
 import { limparDepartamento, type EspelhoPonto } from "@/lib/espelho-ponto";
 
@@ -8,11 +9,25 @@ import { limparDepartamento, type EspelhoPonto } from "@/lib/espelho-ponto";
 const db = supabase as unknown as SupabaseClient<any>;
 
 // Uma linha da planilha: um colaborador em um período. Todos os horários são minutos.
+// Regiões do banco de horas. Vêm do campo "unidade" do cadastro (ver regiaoDaUnidade).
+export const REGIOES = ["Maracás", "Jequié", "Jaguaquara"] as const;
+
+// Região pelo texto da unidade, igual à função regiao_banco_horas do banco. Sem região reconhecida, retorna "".
+export function regiaoDaUnidade(unidade: string | undefined): string {
+  const n = normalizarNome(unidade ?? "");
+  if (n.includes("MARACAS")) return "Maracás";
+  if (n.includes("JEQUIE")) return "Jequié";
+  if (n.includes("JAGUAQUARA")) return "Jaguaquara";
+  return "";
+}
+
 export type EspelhoSalvo = {
   id: string;
   funcionario: string;
   cargo: string;
   departamento: string;
+  // Região do colaborador pelo cadastro ("" quando não está no cadastro ou sem região).
+  regiao?: string;
   periodoInicio: string;
   periodoFim: string;
   // "2026-10": o mês em que o período termina.
@@ -79,7 +94,12 @@ export function normalizarNome(nome: string) {
 }
 
 // Dados do cadastro de colaboradores usados no banco de horas.
-export type DadosCadastro = { departamento: string; cargo: string; desligado: boolean };
+export type DadosCadastro = {
+  departamento: string;
+  cargo: string;
+  desligado: boolean;
+  unidade?: string;
+};
 
 // Cargo e departamento do cadastro de colaboradores (casando pelo nome) valem mais que os gravados no espelho, que são
 // só uma cópia da planilha e ficam desatualizados. Sem correspondência (ou campo vazio no cadastro), fica o do espelho.
@@ -98,6 +118,7 @@ export function completarComCadastro(
           ...e,
           departamento: doCadastro.departamento || e.departamento,
           cargo: doCadastro.cargo || e.cargo,
+          regiao: regiaoDaUnidade(doCadastro.unidade),
         };
       })
   );
@@ -255,7 +276,7 @@ async function dadosDoCadastro(): Promise<Map<string, DadosCadastro>> {
     const { data, error } = await db
       .from("colaboradores_importados")
       .select(
-        "nome, nome_completo, departamento, cargo, cargo_visivel, situacao, desligamento, ultimo_dia_trabalhado",
+        "nome, nome_completo, departamento, cargo, cargo_visivel, unidade, situacao, desligamento, ultimo_dia_trabalhado",
       )
       .order("id", { ascending: true })
       .range(inicio, inicio + TAMANHO_PAGINA_CADASTRO - 1);
@@ -266,6 +287,7 @@ async function dadosDoCadastro(): Promise<Map<string, DadosCadastro>> {
       departamento: string | null;
       cargo: string | null;
       cargo_visivel: string | null;
+      unidade: string | null;
       situacao: string | null;
       desligamento: string | null;
       ultimo_dia_trabalhado: string | null;
@@ -275,6 +297,7 @@ async function dadosDoCadastro(): Promise<Map<string, DadosCadastro>> {
         departamento: limparDepartamento(c.departamento ?? ""),
         cargo: (c.cargo_visivel || c.cargo || "").trim(),
         desligado: estaDesligado(c),
+        unidade: c.unidade ?? "",
       };
       for (const nome of [c.nome_completo, c.nome])
         if (nome) porNome.set(normalizarNome(nome), dados);
@@ -291,23 +314,26 @@ export async function carregarEspelhos(): Promise<EspelhoSalvo[]> {
     .order("colaborador_nome", { ascending: true });
   if (error) throw error;
 
-  const espelhos = ((data ?? []) as LinhaEspelho[]).map((e) => ({
-    id: e.id,
-    funcionario: e.colaborador_nome,
-    cargo: e.colaborador_cargo,
-    departamento: limparDepartamento(e.colaborador_departamento),
-    periodoInicio: e.periodo_inicio,
-    periodoFim: e.periodo_fim,
-    mes: e.mes_referencia.slice(0, 7),
-    horasExtras: e.horas_extras_min,
-    horasFaltas: e.horas_faltas_min,
-    trabalhado: e.horas_trabalhadas_min,
-    saldoAnterior: e.saldo_anterior_min ?? 0,
-    saldoManual: e.saldo_anterior_min,
-    pagarDescontar: e.horas_pagar_desc_min,
-    compensar: e.horas_compensar_min,
-    observacao: e.observacao,
-  }));
+  // Contas de teste (nome com "teste") ficam fora do banco de horas.
+  const espelhos = ((data ?? []) as LinhaEspelho[])
+    .filter((e) => !ehContaDeTeste(e.colaborador_nome))
+    .map((e) => ({
+      id: e.id,
+      funcionario: e.colaborador_nome,
+      cargo: e.colaborador_cargo,
+      departamento: limparDepartamento(e.colaborador_departamento),
+      periodoInicio: e.periodo_inicio,
+      periodoFim: e.periodo_fim,
+      mes: e.mes_referencia.slice(0, 7),
+      horasExtras: e.horas_extras_min,
+      horasFaltas: e.horas_faltas_min,
+      trabalhado: e.horas_trabalhadas_min,
+      saldoAnterior: e.saldo_anterior_min ?? 0,
+      saldoManual: e.saldo_anterior_min,
+      pagarDescontar: e.horas_pagar_desc_min,
+      compensar: e.horas_compensar_min,
+      observacao: e.observacao,
+    }));
 
   try {
     return completarComCadastro(espelhos, await dadosDoCadastro());

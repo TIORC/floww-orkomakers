@@ -31,6 +31,7 @@ import {
   textoParaMinutosComSinal,
   textoParaMinutosNegativo,
 } from "@/lib/espelho-ponto";
+import { REGIOES } from "@/lib/banco-horas";
 import { emParalelo } from "@/lib/em-paralelo";
 import { carregarDiasDoColaborador } from "@/lib/historico-pontos";
 import { carregarMinhasBatidas } from "@/lib/ponto-batidas";
@@ -206,6 +207,9 @@ function BancoDeHorasPage() {
   const [progresso, setProgresso] = useState<{ lidos: number; total: number } | null>(null);
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(null);
   const [colaboradorEscolhido, setColaboradorEscolhido] = useState(TODOS);
+  const [regiaoEscolhida, setRegiaoEscolhida] = useState(TODOS);
+  // Quem gerencia vê todas as regiões; gestor vê a própria região (o banco já filtra no servidor).
+  const veEquipe = gerencia || usuario?.nivelAcesso === "gestor";
   const [fazendoBackup, setFazendoBackup] = useState(false);
   const [zerando, setZerando] = useState(false);
   const podeBackupEZerar = podeZerarBancoDeHoras(usuario);
@@ -270,8 +274,13 @@ function BancoDeHorasPage() {
         TODOS);
 
   const espelhosDoMes = useMemo(
-    () => espelhos.filter((e) => mes === TODOS || e.mes === mes),
-    [espelhos, mes],
+    () =>
+      espelhos.filter(
+        (e) =>
+          (mes === TODOS || e.mes === mes) &&
+          (regiaoEscolhida === TODOS || e.regiao === regiaoEscolhida),
+      ),
+    [espelhos, mes, regiaoEscolhida],
   );
   const colaboradores = useMemo(
     () =>
@@ -522,7 +531,27 @@ function BancoDeHorasPage() {
               ))}
             </select>
           </div>
-          {gerencia && (
+          {veEquipe && (
+            <div className="grid gap-2">
+              <label htmlFor="filtro-regiao" className="text-sm font-semibold text-white">
+                Região
+              </label>
+              <select
+                id="filtro-regiao"
+                value={regiaoEscolhida}
+                onChange={(evento) => setRegiaoEscolhida(evento.target.value)}
+                className={cn(CAMPO, "min-w-[14rem]")}
+              >
+                <option value={TODOS}>Todas as regiões</option>
+                {REGIOES.map((regiao) => (
+                  <option key={regiao} value={regiao}>
+                    {regiao}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {veEquipe && (
             <div className="grid gap-2">
               <label htmlFor="filtro-colaborador" className="text-sm font-semibold text-white">
                 Colaborador
@@ -543,7 +572,7 @@ function BancoDeHorasPage() {
               </select>
             </div>
           )}
-          {gerencia && espelhosFiltrados.length > 0 && (
+          {veEquipe && espelhosFiltrados.length > 0 && (
             <p className="pb-2.5 text-sm text-white/70">
               {espelhosFiltrados.length}{" "}
               {espelhosFiltrados.length === 1 ? "colaborador" : "colaboradores"}

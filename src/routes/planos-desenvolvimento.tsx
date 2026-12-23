@@ -15,6 +15,7 @@ import {
   alternarObjetivoPdi,
   excluirPlanoPdi,
   formatarDataISO,
+  listarExclusoesPdi,
   listarPlanosPdi,
   situacaoPlano,
   type ObjetivoPdi,
@@ -41,6 +42,12 @@ function PlanosDesenvolvimento() {
   const emailUsuario = usuario?.email ?? "";
   const queryClient = useQueryClient();
   const [criarAberto, setCriarAberto] = useState(false);
+  const { data: exclusoes = [] } = useQuery({
+    queryKey: ["pdi-exclusoes", emailUsuario],
+    queryFn: () => listarExclusoesPdi(emailUsuario),
+    enabled: Boolean(emailUsuario),
+  });
+
   const { data: planos = [] } = useQuery({
     queryKey: ["pdi-planos", emailUsuario],
     queryFn: () => listarPlanosPdi(emailUsuario),
@@ -104,6 +111,36 @@ function PlanosDesenvolvimento() {
         <section className="rounded-2xl border border-panel-active bg-panel p-6">
           <h1 className="font-display text-xl font-semibold text-white">Meu Desenvolvimento</h1>
         </section>
+
+        {exclusoes.length > 0 ? (
+          <section className="grid gap-3 rounded-2xl border border-red-400/40 bg-panel p-6">
+            <h2 className="font-display text-lg font-semibold text-white">
+              PDIs excluídos pelo gestor
+            </h2>
+            {exclusoes.map((exclusao) => (
+              <div
+                key={exclusao.id}
+                className="grid gap-1 rounded-xl border border-panel-active bg-background p-4"
+              >
+                <p className="font-semibold text-white">
+                  {exclusao.planoTitulo || "PDI sem título"}
+                  {exclusao.planoCategoria ? (
+                    <span className="ml-2 text-sm font-normal text-white/60">
+                      {exclusao.planoCategoria}
+                    </span>
+                  ) : null}
+                </p>
+                <p className="text-sm text-white/80">
+                  <span className="font-semibold text-white">Motivo: </span>
+                  {exclusao.motivo}
+                </p>
+                <p className="text-xs text-white/50">
+                  Excluído em {new Date(exclusao.excluidoEm).toLocaleDateString("pt-BR")}
+                </p>
+              </div>
+            ))}
+          </section>
+        ) : null}
 
         <section className="rounded-2xl border border-panel-active bg-panel p-6">
           {novidadeAberta ? (
