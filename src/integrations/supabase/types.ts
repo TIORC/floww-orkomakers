@@ -14,6 +14,289 @@ export type Database = {
   }
   public: {
     Tables: {
+      academy_aulas: {
+        Row: {
+          curso_id: string
+          descricao: string
+          duracao_min: number
+          id: string
+          ordem: number
+          titulo: string
+          youtube_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          curso_id: string
+          descricao?: string
+          duracao_min?: number
+          id?: string
+          ordem?: number
+          titulo: string
+          youtube_id: string
+        }
+        Update: {
+          curso_id?: string
+          descricao?: string
+          duracao_min?: number
+          id?: string
+          ordem?: number
+          titulo?: string
+          youtube_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_aulas_curso_id_fkey"
+            columns: ["curso_id"]
+            isOneToOne: false
+            referencedRelation: "academy_cursos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academy_certificados: {
+        Row: {
+          carga_horaria_min: number
+          codigo: string
+          colaborador_email: string
+          curso_id: string
+          curso_titulo: string
+          emitido_em: string
+          id: string
+          nome: string
+        }
+        ComputedFields: never
+        Insert: {
+          carga_horaria_min?: number
+          codigo?: string
+          colaborador_email: string
+          curso_id: string
+          curso_titulo: string
+          emitido_em?: string
+          id?: string
+          nome: string
+        }
+        Update: {
+          carga_horaria_min?: number
+          codigo?: string
+          colaborador_email?: string
+          curso_id?: string
+          curso_titulo?: string
+          emitido_em?: string
+          id?: string
+          nome?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_certificados_curso_id_fkey"
+            columns: ["curso_id"]
+            isOneToOne: false
+            referencedRelation: "academy_cursos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academy_comentarios: {
+        Row: {
+          aula_id: string
+          autor_email: string
+          criado_em: string
+          id: string
+          mensagem: string
+        }
+        ComputedFields: never
+        Insert: {
+          aula_id: string
+          autor_email: string
+          criado_em?: string
+          id?: string
+          mensagem: string
+        }
+        Update: {
+          aula_id?: string
+          autor_email?: string
+          criado_em?: string
+          id?: string
+          mensagem?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_comentarios_aula_id_fkey"
+            columns: ["aula_id"]
+            isOneToOne: false
+            referencedRelation: "academy_aulas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academy_cursos: {
+        Row: {
+          capa_url: string
+          carga_horaria_min: number
+          categoria: string
+          certificado_modelo: Json | null
+          criado_em: string
+          criado_por: string
+          descricao: string
+          id: string
+          instrutor: string
+          nota_minima: number
+          publicado: boolean
+          titulo: string
+        }
+        ComputedFields: never
+        Insert: {
+          capa_url?: string
+          carga_horaria_min?: number
+          categoria?: string
+          certificado_modelo?: Json | null
+          criado_em?: string
+          criado_por?: string
+          descricao?: string
+          id?: string
+          instrutor?: string
+          nota_minima?: number
+          publicado?: boolean
+          titulo: string
+        }
+        Update: {
+          capa_url?: string
+          carga_horaria_min?: number
+          categoria?: string
+          certificado_modelo?: Json | null
+          criado_em?: string
+          criado_por?: string
+          descricao?: string
+          id?: string
+          instrutor?: string
+          nota_minima?: number
+          publicado?: boolean
+          titulo?: string
+        }
+        Relationships: []
+      }
+      academy_gabaritos: {
+        Row: {
+          correta: number
+          pergunta_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          correta: number
+          pergunta_id: string
+        }
+        Update: {
+          correta?: number
+          pergunta_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_gabaritos_pergunta_id_fkey"
+            columns: ["pergunta_id"]
+            isOneToOne: true
+            referencedRelation: "academy_perguntas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academy_perguntas: {
+        Row: {
+          curso_id: string
+          enunciado: string
+          id: string
+          opcoes: NonNullable<Json>
+          ordem: number
+        }
+        ComputedFields: never
+        Insert: {
+          curso_id: string
+          enunciado: string
+          id?: string
+          opcoes: NonNullable<Json>
+          ordem?: number
+        }
+        Update: {
+          curso_id?: string
+          enunciado?: string
+          id?: string
+          opcoes?: NonNullable<Json>
+          ordem?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_perguntas_curso_id_fkey"
+            columns: ["curso_id"]
+            isOneToOne: false
+            referencedRelation: "academy_cursos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academy_progresso: {
+        Row: {
+          aula_id: string
+          colaborador_email: string
+          concluida_em: string
+        }
+        ComputedFields: never
+        Insert: {
+          aula_id: string
+          colaborador_email: string
+          concluida_em?: string
+        }
+        Update: {
+          aula_id?: string
+          colaborador_email?: string
+          concluida_em?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_progresso_aula_id_fkey"
+            columns: ["aula_id"]
+            isOneToOne: false
+            referencedRelation: "academy_aulas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academy_tentativas: {
+        Row: {
+          acertos: number
+          aprovado: boolean
+          colaborador_email: string
+          criado_em: string
+          curso_id: string
+          id: string
+          total: number
+        }
+        ComputedFields: never
+        Insert: {
+          acertos: number
+          aprovado: boolean
+          colaborador_email: string
+          criado_em?: string
+          curso_id: string
+          id?: string
+          total: number
+        }
+        Update: {
+          acertos?: number
+          aprovado?: boolean
+          colaborador_email?: string
+          criado_em?: string
+          curso_id?: string
+          id?: string
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_tentativas_curso_id_fkey"
+            columns: ["curso_id"]
+            isOneToOne: false
+            referencedRelation: "academy_cursos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agenda_eventos: {
         Row: {
           convidados: NonNullable<Json>
@@ -916,6 +1199,75 @@ export type Database = {
         }
         Relationships: []
       }
+      feedback_reacoes: {
+        Row: {
+          autor_id: string
+          criado_em: string
+          emoji: string
+          feedback_id: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          autor_id?: string
+          criado_em?: string
+          emoji: string
+          feedback_id: string
+          id?: string
+        }
+        Update: {
+          autor_id?: string
+          criado_em?: string
+          emoji?: string
+          feedback_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_reacoes_feedback_id_fkey"
+            columns: ["feedback_id"]
+            isOneToOne: false
+            referencedRelation: "feedbacks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feedback_respostas: {
+        Row: {
+          autor_email: string
+          autor_id: string
+          criado_em: string
+          feedback_id: string
+          id: string
+          mensagem: string
+        }
+        ComputedFields: never
+        Insert: {
+          autor_email: string
+          autor_id?: string
+          criado_em?: string
+          feedback_id: string
+          id?: string
+          mensagem: string
+        }
+        Update: {
+          autor_email?: string
+          autor_id?: string
+          criado_em?: string
+          feedback_id?: string
+          id?: string
+          mensagem?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_respostas_feedback_id_fkey"
+            columns: ["feedback_id"]
+            isOneToOne: false
+            referencedRelation: "feedbacks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       feedbacks: {
         Row: {
           autor_email: string
@@ -1357,6 +1709,57 @@ export type Database = {
           },
         ]
       }
+      pdi_objetivos: {
+        Row: {
+          bloco: string | null
+          bloco_descricao: string | null
+          concluido: boolean
+          concluido_em: string | null
+          criado_em: string
+          descricao: string
+          detalhe: string | null
+          id: string
+          plano_id: string
+          prazo: string | null
+          tipo_tarefa: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bloco?: string | null
+          bloco_descricao?: string | null
+          concluido?: boolean
+          concluido_em?: string | null
+          criado_em?: string
+          descricao: string
+          detalhe?: string | null
+          id?: string
+          plano_id: string
+          prazo?: string | null
+          tipo_tarefa?: string | null
+        }
+        Update: {
+          bloco?: string | null
+          bloco_descricao?: string | null
+          concluido?: boolean
+          concluido_em?: string | null
+          criado_em?: string
+          descricao?: string
+          detalhe?: string | null
+          id?: string
+          plano_id?: string
+          prazo?: string | null
+          tipo_tarefa?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdi_objetivos_plano_id_fkey"
+            columns: ["plano_id"]
+            isOneToOne: false
+            referencedRelation: "planos_desenvolvimento"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       planos_carreira: {
         Row: {
           atualizado_em: string
@@ -1376,6 +1779,49 @@ export type Database = {
           atualizado_por?: string | null
           id?: string
           linhas?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      planos_desenvolvimento: {
+        Row: {
+          categoria: string
+          colaborador_email: string
+          criado_em: string
+          data_inicio: string | null
+          finalizado_em: string | null
+          id: string
+          prazo: string | null
+          tempo_quantidade: number | null
+          tempo_unidade: string | null
+          tipo: string | null
+          titulo: string
+        }
+        ComputedFields: never
+        Insert: {
+          categoria?: string
+          colaborador_email: string
+          criado_em?: string
+          data_inicio?: string | null
+          finalizado_em?: string | null
+          id?: string
+          prazo?: string | null
+          tempo_quantidade?: number | null
+          tempo_unidade?: string | null
+          tipo?: string | null
+          titulo: string
+        }
+        Update: {
+          categoria?: string
+          colaborador_email?: string
+          criado_em?: string
+          data_inicio?: string | null
+          finalizado_em?: string | null
+          id?: string
+          prazo?: string | null
+          tempo_quantidade?: number | null
+          tempo_unidade?: string | null
+          tipo?: string | null
+          titulo?: string
         }
         Relationships: []
       }
@@ -1771,9 +2217,25 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      academy_liberar_curso_para_admitidos: {
+        Args: { p_antes: string; p_curso_id: string }
+        Returns: number
+      }
+      acessos_diarios_comparativo: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       ativar_registro_de_atividades: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      banco_horas_regiao_do_espelho: {
+        Args: { p_nome: string }
+        Returns: string
+      }
+      banco_horas_regiao_do_gestor: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       buscar_codigo_disc_anterior: {
         Args: {
@@ -1830,6 +2292,32 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      criar_pdi_para_liderado:
+        | {
+            Args: {
+              p_categoria?: string
+              p_colaborador_email: string
+              p_objetivos: Json
+              p_prazo: string
+              p_tipo: string
+              p_titulo: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              p_categoria?: string
+              p_colaborador_email: string
+              p_data_inicio?: string
+              p_objetivos: Json
+              p_prazo: string
+              p_tempo_quantidade?: number
+              p_tempo_unidade?: string
+              p_tipo: string
+              p_titulo: string
+            }
+            Returns: string
+          }
       data_br_para_data: { Args: { p: string }; Returns: string }
       eh_gestao_ou_administracao: {
         Args: Record<PropertyKey, never>
@@ -1839,9 +2327,36 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      emitir_certificado_academy: {
+        Args: { p_curso_id: string }
+        Returns: {
+          carga_horaria_min: number
+          codigo: string
+          colaborador_email: string
+          curso_id: string
+          curso_titulo: string
+          emitido_em: string
+          id: string
+          nome: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "academy_certificados"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       excluir_agenda_evento: {
         Args: { email_caller: string; evento_id: string }
         Returns: undefined
+      }
+      feedback_destinatario: {
+        Args: { p_feedback_id: string }
+        Returns: boolean
+      }
+      feedback_participante: {
+        Args: { p_feedback_id: string }
+        Returns: boolean
       }
       inscricao_vaga_publica: { Args: { p_vaga: string }; Returns: Json }
       listar_agenda_eventos: {
@@ -1885,6 +2400,16 @@ export type Database = {
         Returns: string[]
       }
       normalizar_nome_banco: { Args: { nome: string }; Returns: string }
+      pdi_situacao_equipe: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          categoria: string
+          colaborador_email: string
+          quantidade: number
+          situacao: string
+        }[]
+      }
+      pode_gerir_academy: { Args: Record<PropertyKey, never>; Returns: boolean }
       pode_gerir_banco_de_horas: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -1898,6 +2423,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      regiao_banco_horas: { Args: { unidade: string }; Returns: string }
       registrar_atividade_conta: {
         Args: { p_acao: string }
         Returns: undefined
@@ -1940,6 +2466,10 @@ export type Database = {
       registrar_resultado_disc: {
         Args: { p_codigo: string; p_id: string }
         Returns: boolean
+      }
+      responder_quiz_academy: {
+        Args: { p_curso_id: string; p_respostas: Json }
+        Returns: Json
       }
       seguranca_administracao: {
         Args: Record<PropertyKey, never>
