@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
 import { aplicarSomenteAtivos } from "@/lib/desligamento";
+import { listarSetoresGerenciados } from "@/lib/setores";
 
 // A tipagem gerada do banco ainda não inclui colaboradores_importados.
 const db = supabase as unknown as SupabaseClient<any>;
@@ -171,6 +172,23 @@ export async function listarEquipeDireta(emailGestor: string): Promise<Colaborad
   );
 }
 
+// Equipe que o gestor acompanha no PDI: liderados diretos + membros ativos dos setores que ele gerencia.
+// Não inclui o próprio gestor. Sem setores vinculados, é igual a listarEquipeDireta.
+export async function listarEquipePdiDoGestor(emailGestor: string): Promise<ColaboradorDoSetor[]> {
+  const setores = await listarSetoresGerenciados(emailGestor);
+  const [diretos, doSetor] = await Promise.all([
+    listarEquipeDireta(emailGestor),
+    setores.length > 0 ? listarColaboradoresDoSetor(setores) : Promise.resolve([] as ColaboradorDoSetor[]),
+  ]);
+  const eu = emailGestor.trim().toLowerCase();
+  const porEmail = new Map<string, ColaboradorDoSetor>();
+  for (const pessoa of [...diretos, ...doSetor]) {
+    const chave = pessoa.email.trim().toLowerCase();
+    if (chave && chave !== eu && !porEmail.has(chave)) porEmail.set(chave, pessoa);
+  }
+  return [...porEmail.values()];
+}
+
 async function buscarColaboradoresAtivos(
   filtrar: (consulta: any) => any,
 ): Promise<ColaboradorDoSetor[]> {
@@ -205,6 +223,11 @@ async function buscarColaboradoresAtivos(
     }
     if (lote.length < TAMANHO) return itens;
   }
+}
+
+// Gestores e administradores ativos, em ordem de nome. Usado para escolher gestores de setor.
+export async function listarGestoresAtivos(): Promise<ColaboradorDoSetor[]> {
+  return buscarColaboradoresAtivos((consulta) => consulta.in("nivel_acesso", ["gestor", "administrador"]));
 }
 
 // Todos os colaboradores ativos, em ordem de nome (para listas como a de quem está online).

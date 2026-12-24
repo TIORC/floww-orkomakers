@@ -10,7 +10,8 @@ import { CartaoColaborador } from "@/components/ferias/cartao-colaborador";
 import { PerfilColaboradorDialog } from "@/components/perfil/perfil-colaborador-dialog";
 import { PainelSidebar } from "@/components/painel/painel-sidebar";
 import { podeProgramarFerias, useUsuarioLogado } from "@/hooks/use-usuario-logado";
-import { listarEquipeDireta, ordenarPorGraduacao } from "@/lib/colaboradores-diretorio";
+import { listarEquipePdiDoGestor, ordenarPorGraduacao } from "@/lib/colaboradores-diretorio";
+import { listarSetoresGerenciados } from "@/lib/setores";
 import { buscarPessoasOrganograma } from "@/lib/organograma-dados";
 import {
   alternarObjetivoPdi,
@@ -270,15 +271,22 @@ function PlanosDesenvolvimento() {
   // Mesma regra da Programação de Férias: quem gerencia vê a própria equipe; os demais, a do gestor direto.
   // A equipe sempre inclui o próprio usuário, que aparece destacado.
   const gestorDoUsuario = usuario?.gestorDiretoEmail || emailUsuario;
-  const emailGestor = podeProgramarFerias(usuario) ? emailUsuario : gestorDoUsuario;
+  // Quem gerencia um setor (vínculo em setor_gestores) também vê a equipe desse setor, além dos liderados diretos.
+  const setoresGerenciados = useQuery({
+    queryKey: ["setores-gerenciados", emailUsuario],
+    queryFn: () => listarSetoresGerenciados(emailUsuario),
+    enabled: Boolean(emailUsuario),
+  });
+  const gerenciaEquipe = podeProgramarFerias(usuario) || (setoresGerenciados.data?.length ?? 0) > 0;
+  const emailGestor = gerenciaEquipe ? emailUsuario : gestorDoUsuario;
   const organograma = useQuery({
     queryKey: ["organograma"],
     queryFn: buscarPessoasOrganograma,
     enabled: Boolean(emailGestor),
   });
   const equipeDireta = useQuery({
-    queryKey: ["equipe-direta", emailGestor],
-    queryFn: () => listarEquipeDireta(emailGestor),
+    queryKey: ["equipe-pdi", emailGestor],
+    queryFn: () => listarEquipePdiDoGestor(emailGestor),
     enabled: Boolean(emailGestor),
   });
   const lider = organograma.data?.find(
@@ -291,7 +299,8 @@ function PlanosDesenvolvimento() {
       ),
     [equipeDireta.data, lider?.email],
   );
-  const carregandoEquipe = carregandoUsuario || equipeDireta.isPending || organograma.isPending;
+  const carregandoEquipe =
+    carregandoUsuario || equipeDireta.isPending || setoresGerenciados.isPending || organograma.isPending;
   const erroEquipe = equipeDireta.isError || organograma.isError;
 
   // Planos da equipe: só para quem é líder (o RPC pdi_planos_liderado aceita só liderados diretos).

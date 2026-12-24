@@ -5,7 +5,10 @@ import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { PainelSidebar } from "@/components/painel/painel-sidebar";
-import { excluirSetor, listarSetoresCompletos, salvarSetor, type Setor } from "@/lib/setores";
+import { GestoresDoSetorDialog } from "@/components/setores/gestores-do-setor-dialog";
+import { listarGestoresAtivos, listarTodosColaboradores } from "@/lib/colaboradores-diretorio";
+import { podeVerMenuRH, useUsuarioLogado } from "@/hooks/use-usuario-logado";
+import { excluirSetor, listarGestoresDeSetores, listarSetoresCompletos, salvarSetor, type Setor } from "@/lib/setores";
 
 export const Route = createFileRoute("/setores")({
   head: () => ({
@@ -19,7 +22,10 @@ const CAMPO =
 
 function SetoresPage() {
   const queryClient = useQueryClient();
+  const { data: usuario } = useUsuarioLogado();
+  const podeGerirGestores = podeVerMenuRH(usuario);
   const [busca, setBusca] = useState("");
+  const [setorDeGestores, setSetorDeGestores] = useState<Setor | null>(null);
   const [dialogoAberto, setDialogoAberto] = useState(false);
   const [setorEmEdicao, setSetorEmEdicao] = useState<Setor | null>(null);
   const [nome, setNome] = useState("");
@@ -30,6 +36,34 @@ function SetoresPage() {
     queryKey: ["setores-completos"],
     queryFn: listarSetoresCompletos,
   });
+
+  const { data: gestores = [] } = useQuery({
+    queryKey: ["setor-gestores"],
+    queryFn: listarGestoresDeSetores,
+    enabled: podeGerirGestores,
+  });
+  const { data: pessoas = [] } = useQuery({
+    queryKey: ["colaboradores-ativos-lista"],
+    queryFn: listarTodosColaboradores,
+    enabled: podeGerirGestores,
+  });
+  const { data: gestoresDisponiveis = [] } = useQuery({
+    queryKey: ["gestores-ativos-lista"],
+    queryFn: listarGestoresAtivos,
+    enabled: podeGerirGestores,
+  });
+  const nomePorEmail = useMemo(() => {
+    const mapa = new Map<string, string>();
+    pessoas.forEach((p) => mapa.set(p.email.trim().toLowerCase(), p.nome));
+    return mapa;
+  }, [pessoas]);
+
+  function nomesDosGestores(nomeSetor: string) {
+    return gestores
+      .filter((g) => g.setorNome === nomeSetor)
+      .map((g) => nomePorEmail.get(g.gestorEmail.toLowerCase()) ?? g.gestorEmail)
+      .join(", ");
+  }
 
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -146,6 +180,7 @@ function SetoresPage() {
                   <tr className="border-b border-panel-active text-left text-xs font-semibold text-white/80">
                     <th className="px-4 py-3">Nome</th>
                     <th className="px-4 py-3">Sigla</th>
+                    {podeGerirGestores && <th className="px-4 py-3">Gestores</th>}
                     <th className="w-28 px-4 py-3 text-right">Ações</th>
                   </tr>
                 </thead>
@@ -154,6 +189,20 @@ function SetoresPage() {
                     <tr key={setor.id} className="border-b border-panel-active/60 text-white">
                       <td className="px-4 py-3">{setor.nome}</td>
                       <td className="px-4 py-3">{setor.sigla}</td>
+                      {podeGerirGestores && (
+                        <td className="px-4 py-3">
+                          <div className="flex flex-col items-start gap-1">
+                            <span className="text-white/90">{nomesDosGestores(setor.nome) || "Sem gestor"}</span>
+                            <button
+                              type="button"
+                              onClick={() => setSetorDeGestores(setor)}
+                              className="text-xs font-semibold text-brand hover:underline"
+                            >
+                              Gerenciar gestores
+                            </button>
+                          </div>
+                        </td>
+                      )}
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-1">
                           <button
@@ -182,6 +231,16 @@ function SetoresPage() {
           )}
         </section>
       </main>
+
+      {setorDeGestores && (
+        <GestoresDoSetorDialog
+          setor={setorDeGestores}
+          gestores={gestores}
+          pessoas={pessoas}
+          candidatosGestores={gestoresDisponiveis}
+          onFechar={() => setSetorDeGestores(null)}
+        />
+      )}
 
       {dialogoAberto && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="presentation">

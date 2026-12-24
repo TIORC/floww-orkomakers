@@ -55,3 +55,45 @@ export async function excluirSetor(id: string) {
   const { error } = await db.from("setores").delete().eq("id", id);
   if (error) throw error;
 }
+
+// Gestores de setor: quem está vinculado ao setor como gestor vê e gere a equipe daquele setor (além dos liderados diretos).
+export type GestorDeSetor = {
+  setorNome: string;
+  gestorEmail: string;
+};
+
+export async function listarGestoresDeSetores(): Promise<GestorDeSetor[]> {
+  const { data, error } = await db.from("setor_gestores").select("setor_nome, gestor_email").order("setor_nome", { ascending: true });
+  if (error) throw error;
+  return ((data ?? []) as Record<string, string>[]).map((item) => ({
+    setorNome: item["setor_nome"] ?? "",
+    gestorEmail: item["gestor_email"] ?? "",
+  }));
+}
+
+// Nomes dos setores que esta pessoa gerencia. Colaboradores guardam o setor pelo nome exato.
+export async function listarSetoresGerenciados(email: string): Promise<string[]> {
+  if (!email) return [];
+  const { data, error } = await db
+    .from("setor_gestores")
+    .select("setor_nome")
+    .eq("gestor_email", email.trim().toLowerCase());
+  if (error) throw error;
+  return ((data ?? []) as Record<string, string>[]).map((item) => item["setor_nome"] ?? "").filter(Boolean);
+}
+
+export async function adicionarGestorDeSetor(setorNome: string, gestorEmail: string) {
+  const { error } = await db
+    .from("setor_gestores")
+    .insert({ setor_nome: setorNome, gestor_email: gestorEmail.trim().toLowerCase() });
+  if (error) throw error;
+}
+
+export async function removerGestorDeSetor(setorNome: string, gestorEmail: string) {
+  const { error } = await db
+    .from("setor_gestores")
+    .delete()
+    .eq("setor_nome", setorNome)
+    .eq("gestor_email", gestorEmail);
+  if (error) throw error;
+}

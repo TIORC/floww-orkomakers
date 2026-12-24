@@ -11,10 +11,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { podeVerVisaoGestor, useUsuarioLogado } from "@/hooks/use-usuario-logado";
 import {
-  listarEquipeDireta,
+  listarEquipePdiDoGestor,
   ordenarPorGraduacao,
   type ColaboradorDoSetor,
 } from "@/lib/colaboradores-diretorio";
+import { listarSetoresGerenciados } from "@/lib/setores";
 import { getIniciais } from "@/lib/iniciais";
 import { CATEGORIAS_PDI, listarSituacaoPdiEquipe } from "@/lib/pdi";
 import { cn } from "@/lib/utils";
@@ -377,8 +378,14 @@ function GraficoDepartamentos({ dados }: { dados: { nome: string; quantidade: nu
 
 function GestaoPlanosPage() {
   const { data: usuario, isPending } = useUsuarioLogado();
-  const podeVer = podeVerVisaoGestor(usuario);
   const email = usuario?.email ?? "";
+  // Gestor de setor (vínculo em setor_gestores) também acessa a gestão, para a equipe desse setor.
+  const setoresGerenciados = useQuery({
+    queryKey: ["setores-gerenciados", email],
+    queryFn: () => listarSetoresGerenciados(email),
+    enabled: Boolean(email),
+  });
+  const podeVer = podeVerVisaoGestor(usuario) || (setoresGerenciados.data?.length ?? 0) > 0;
   const queryClient = useQueryClient();
   const [escolhendoPessoa, setEscolhendoPessoa] = useState(false);
   const [criandoPdi, setCriandoPdi] = useState(false);
@@ -389,7 +396,7 @@ function GestaoPlanosPage() {
 
   const equipe = useQuery({
     queryKey: ["planos-gestao-equipe", email],
-    queryFn: () => listarEquipeDireta(email),
+    queryFn: () => listarEquipePdiDoGestor(email),
     enabled: podeVer && Boolean(email),
   });
   const situacoes = useQuery({
