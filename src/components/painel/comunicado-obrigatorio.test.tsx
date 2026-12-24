@@ -46,21 +46,18 @@ describe("ComunicadoObrigatorioPopup", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("não tem botão de fechar e só libera o botão com Li e Estou de Acordo marcados", async () => {
+  it("não tem botão de fechar nem caixas de marcação, e o botão confirma a leitura direto", async () => {
     listar.mockResolvedValue([comunicado]);
     confirmar.mockResolvedValue({ ok: true });
     renderizar();
 
     expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /fechar|close/i })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
 
-    const botao = screen.getByRole("button", { name: "Confirmar leitura e continuar" }) as HTMLButtonElement;
-    expect(botao.disabled).toBe(true);
-
-    fireEvent.click(screen.getByLabelText("Li o comunicado"));
-    expect(botao.disabled).toBe(true);
-
-    fireEvent.click(screen.getByLabelText("Estou de Acordo"));
+    const botao = screen.getByRole("button", {
+      name: "Confirmar leitura e continuar",
+    }) as HTMLButtonElement;
     expect(botao.disabled).toBe(false);
 
     fireEvent.click(botao);
