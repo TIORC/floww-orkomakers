@@ -23,8 +23,10 @@ import {
   capaDoCurso,
   responderQuiz,
   textoDuracao,
+  urlEmbedAula,
   type CertificadoAcademy,
   type CursoAcademy,
+  type ModeloCertificado,
   type ResultadoQuiz,
 } from "@/lib/academy";
 import { cn } from "@/lib/utils";
@@ -40,12 +42,9 @@ function obrigatorio(c: CursoAcademy) {
 // Vitrine de cursos da Academy: um curso em destaque, os demais em cartões, e um modal grande para assistir
 // (vídeos à esquerda, comentários da aula à direita).
 export function CursosAcademy() {
-  const queryClient = useQueryClient();
   const { data: usuario } = useUsuarioLogado();
   const email = usuario?.email ?? "";
   const [cursoAbertoId, setCursoAbertoId] = useState<string | null>(null);
-  const [aulaAtivaId, setAulaAtivaId] = useState<string | null>(null);
-  const [certificado, setCertificado] = useState<CertificadoAcademy | null>(null);
 
   const cursos = useQuery({ queryKey: ["academy-cursos"], queryFn: listarCursos });
   const concluidas = useQuery({
@@ -58,37 +57,9 @@ export function CursosAcademy() {
     queryFn: () => listarMeusCertificados(email),
     enabled: Boolean(email),
   });
-  const aprovados = useQuery({
-    queryKey: ["academy-aprovados", email],
-    queryFn: () => listarTentativasAprovadas(email),
-    enabled: Boolean(email),
-  });
-
   const visiveis = (cursos.data ?? []).filter((c) => c.publicado);
   const curso = visiveis.find((c) => c.id === cursoAbertoId) ?? null;
   const feitas = concluidas.data ?? new Set<string>();
-
-  const marcar = useMutation({
-    mutationFn: ({ aulaId, concluida }: { aulaId: string; concluida: boolean }) =>
-      marcarAula(email, aulaId, concluida),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["academy-progresso"] }),
-    onError: () => toast.error("Não foi possível salvar seu progresso."),
-  });
-  const quiz = useMutation({
-    mutationFn: ({ cursoId, respostas }: { cursoId: string; respostas: Record<string, number> }) =>
-      responderQuiz(cursoId, respostas),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["academy-aprovados"] }),
-    onError: () => toast.error("Não foi possível enviar suas respostas."),
-  });
-  const emitir = useMutation({
-    mutationFn: (cursoId: string) => emitirCertificado(cursoId),
-    onSuccess: async (cert) => {
-      await queryClient.invalidateQueries({ queryKey: ["academy-certificados"] });
-      setCertificado(cert);
-    },
-    onError: (e) =>
-      toast.error(e instanceof Error ? e.message : "Não foi possível emitir o certificado."),
-  });
 
   function progresso(c: CursoAcademy) {
     const total = c.aulas.length;
@@ -98,7 +69,6 @@ export function CursosAcademy() {
 
   function abrir(c: CursoAcademy) {
     setCursoAbertoId(c.id);
-    setAulaAtivaId((c.aulas.find((a) => !feitas.has(a.id)) ?? c.aulas[0])?.id ?? null);
   }
 
   const ordenados = [...visiveis].sort((a, b) => Number(obrigatorio(b)) - Number(obrigatorio(a)));
@@ -196,26 +166,109 @@ export function CursosAcademy() {
         </>
       )}
 
-      <Dialog open={curso !== null} onOpenChange={(o) => !o && setCursoAbertoId(null)}>
-        <DialogContent className="h-[94vh] max-h-[94vh] w-[97vw] max-w-[1600px] gap-0 overflow-hidden border-panel-active bg-panel p-0 sm:max-w-[1600px]">
+      <CursoAcademyDialog curso={curso} onFechar={() => setCursoAbertoId(null)} />
+    </section>
+  );
+}
+
+// Modal do curso (aulas, comentários, quiz e certificado). Abre a partir da vitrine e do card de onboarding.
+// Fica montado no lugar onde é usado; `curso` nulo mantém o modal fechado.
+export function CursoAcademyDialog({
+  curso,
+  onFechar,
+}: {
+  curso: CursoAcademy | null;
+  onFechar: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const { data: usuario } = useUsuarioLogado();
+  const email = usuario?.email ?? "";
+  const [aulaAtivaId, setAulaAtivaId] = useState<string | null>(null);
+  const [certificado, setCertificado] = useState<{
+    cert: CertificadoAcademy;
+    modelo: ModeloCertificado | null;
+  } | null>(null);
+
+  const concluidas = useQuery({
+    queryKey: ["academy-progresso", email],
+    queryFn: () => listarAulasConcluidas(email),
+    enabled: Boolean(email),
+  });
+  const certificados = useQuery({
+    queryKey: ["academy-certificados", email],
+    queryFn: () => listarMeusCertificados(email),
+    enabled: Boolean(email),
+  });
+  const aprovados = useQuery({
+    queryKey: ["academy-aprovados", email],
+    queryFn: () => listarTentativasAprovadas(email),
+    enabled: Boolean(email),
+  });
+
+  const feitas = concluidas.data ?? new Set<string>();
+  const total = curso?.aulas.length ?? 0;
+  const n = curso ? curso.aulas.filter((a) => feitas.has(a.id)).length : 0;
+  const progressoCurso = { total, n, percentual: total ? Math.round((n / total) * 100) : 0 };
+  // Sem aula escolhida, abre na primeira que falta (ou na primeira, se já estiver tudo feito).
+  const aulaInicial = curso
+    ? (curso.aulas.find((a) => !feitas.has(a.id)) ?? curso.aulas[0])
+    : undefined;
+
+  const marcar = useMutation({
+    mutationFn: ({ aulaId, concluida }: { aulaId: string; concluida: boolean }) =>
+      marcarAula(email, aulaId, concluida),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["academy-progresso"] }),
+    onError: () => toast.error("Não foi possível salvar seu progresso."),
+  });
+  const quiz = useMutation({
+    mutationFn: ({ cursoId, respostas }: { cursoId: string; respostas: Record<string, number> }) =>
+      responderQuiz(cursoId, respostas),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["academy-aprovados"] }),
+    onError: () => toast.error("Não foi possível enviar suas respostas."),
+  });
+  const emitir = useMutation({
+    mutationFn: (cursoId: string) => emitirCertificado(cursoId),
+    onSuccess: async (cert) => {
+      await queryClient.invalidateQueries({ queryKey: ["academy-certificados"] });
+      setCertificado({ cert, modelo: curso?.modeloCertificado ?? null });
+    },
+    onError: (e) =>
+      toast.error(e instanceof Error ? e.message : "Não foi possível emitir o certificado."),
+  });
+
+  return (
+    <>
+      <Dialog
+        open={curso !== null}
+        onOpenChange={(aberto) => {
+          if (aberto) return;
+          setAulaAtivaId(null);
+          onFechar();
+        }}
+      >
+        <DialogContent className="h-[100dvh] max-h-[100dvh] w-full max-w-none gap-0 overflow-hidden rounded-none border-0 bg-panel p-0 sm:h-[94dvh] sm:max-h-[94dvh] sm:w-[97vw] sm:max-w-[1600px] sm:rounded-lg 2xl:max-w-[1800px]">
           {curso ? (
             <>
-              <DialogHeader className="border-b border-panel-active px-6 py-4 pr-12">
-                <DialogTitle className="text-lg text-foreground">{curso.titulo}</DialogTitle>
+              <DialogHeader className="shrink-0 border-b border-panel-active px-4 py-3 pr-12 sm:px-6 sm:py-4">
+                <DialogTitle className="text-base leading-snug text-foreground sm:text-lg 2xl:text-xl">
+                  {curso.titulo}
+                </DialogTitle>
                 {curso.instrutor ? (
                   <p className="text-xs text-white/70">Instrutor: {curso.instrutor}</p>
                 ) : null}
               </DialogHeader>
               <CursoPlayer
                 curso={curso}
-                aulaAtivaId={aulaAtivaId}
+                aulaAtivaId={aulaAtivaId ?? aulaInicial?.id ?? null}
                 onAula={setAulaAtivaId}
                 feitas={feitas}
-                progresso={progresso(curso)}
+                progresso={progressoCurso}
                 certificado={certificados.data?.find((c) => c.cursoId === curso.id) ?? null}
                 onMarcar={(aulaId, concluida) => marcar.mutate({ aulaId, concluida })}
                 onEmitir={() => emitir.mutate(curso.id)}
-                onVerCertificado={setCertificado}
+                onVerCertificado={(cert) =>
+                  setCertificado({ cert, modelo: curso.modeloCertificado })
+                }
                 emitindo={emitir.isPending}
                 quizAprovado={aprovados.data?.has(curso.id) ?? false}
                 onResponderQuiz={(respostas) => quiz.mutateAsync({ cursoId: curso.id, respostas })}
@@ -228,11 +281,11 @@ export function CursosAcademy() {
         </DialogContent>
       </Dialog>
       <CertificadoDialog
-        certificado={certificado}
-        modelo={visiveis.find((c) => c.id === certificado?.cursoId)?.modeloCertificado ?? null}
+        certificado={certificado?.cert ?? null}
+        modelo={certificado?.modelo ?? null}
         onFechar={() => setCertificado(null)}
       />
-    </section>
+    </>
   );
 }
 
@@ -291,15 +344,15 @@ function CursoPlayer({
   const completo = aulasConcluidas && (!temQuiz || quizAprovado);
 
   return (
-    <div className="grid min-h-0 flex-1 overflow-hidden lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <div className="grid min-h-0 flex-1 overflow-y-auto xl:grid-cols-[minmax(0,1fr)_22rem] xl:overflow-hidden 2xl:grid-cols-[minmax(0,1fr)_26rem]">
       {/* Esquerda: vídeo, lista de aulas, certificado e quiz. */}
-      <div className="min-h-0 overflow-y-auto p-6">
+      <div className="p-4 sm:p-6 xl:min-h-0 xl:overflow-y-auto">
         {aula ? (
           <>
             <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
               <iframe
-                key={aula.youtubeId}
-                src={`https://www.youtube-nocookie.com/embed/${aula.youtubeId}?rel=0`}
+                key={`${aula.fonte}-${aula.videoId}`}
+                src={urlEmbedAula(aula)}
                 title={aula.titulo}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
@@ -457,15 +510,19 @@ function ComentariosAula({
     queryFn: async () => {
       const { data, error } = await db
         .from("colaboradores_importados")
-        .select("email, nome, nome_completo, foto_url")
+        .select("email, nome, nome_completo, foto_url, cargo_visivel")
         .in("email", emails);
       if (error) throw error;
       return Object.fromEntries(
         ((data ?? []) as Record<string, string>[]).map((p) => [
           String(p["email"]).toLowerCase(),
-          { nome: p["nome_completo"] || p["nome"] || "", fotoUrl: p["foto_url"] || null },
+          {
+            nome: p["nome_completo"] || p["nome"] || "",
+            fotoUrl: p["foto_url"] || null,
+            cargoVisivel: p["cargo_visivel"] || "",
+          },
         ]),
-      ) as Record<string, { nome: string; fotoUrl: string | null }>;
+      ) as Record<string, { nome: string; fotoUrl: string | null; cargoVisivel: string }>;
     },
   });
 
@@ -484,12 +541,12 @@ function ComentariosAula({
   });
 
   return (
-    <aside className="flex min-h-0 flex-col border-t border-panel-active bg-background lg:border-l lg:border-t-0">
+    <aside className="flex min-h-[20rem] flex-col border-t border-panel-active bg-background xl:min-h-0 xl:border-l xl:border-t-0">
       <div className="border-b border-panel-active px-4 py-3">
         <h3 className="text-sm font-semibold text-white">Comentários ({lista.length})</h3>
         <p className="truncate text-xs text-white/60">{tituloAula}</p>
       </div>
-      <ul className="min-h-[12rem] flex-1 space-y-4 overflow-y-auto p-4">
+      <ul className="min-h-[10rem] flex-1 space-y-4 overflow-y-auto p-4 xl:min-h-0">
         {comentarios.isPending ? (
           <li className="text-sm text-white/70">Carregando...</li>
         ) : lista.length === 0 ? (
@@ -504,7 +561,7 @@ function ComentariosAula({
               souModerador || c.autorEmail.toLowerCase() === meuEmail.toLowerCase();
             return (
               <li key={c.id} className="flex gap-3">
-                <Avatar className="size-9">
+                <Avatar className="size-[50px] border-2 border-white">
                   {pessoa?.fotoUrl ? <AvatarImage src={pessoa.fotoUrl} alt={nome} /> : null}
                   <AvatarFallback className="bg-panel-active text-xs text-white">
                     {nome
@@ -525,6 +582,9 @@ function ComentariosAula({
                       })}
                     </span>
                   </p>
+                  {pessoa?.cargoVisivel ? (
+                    <p className="text-xs font-semibold text-red-500">{pessoa.cargoVisivel}</p>
+                  ) : null}
                   <p className="whitespace-pre-wrap break-words text-sm text-white/90">
                     {c.mensagem}
                   </p>

@@ -15,7 +15,8 @@ import { podeGerirAcademy, useUsuarioLogado } from "@/hooks/use-usuario-logado";
 import {
   alternarPublicacao,
   excluirCurso,
-  extrairYoutubeId,
+  extrairVideo,
+  linkEdicaoAula,
   listarCursos,
   capaDoCurso,
   miniaturaYoutube,
@@ -91,7 +92,7 @@ function formDoCurso(c: CursoAcademy, gabaritos: Record<string, number>): CursoF
       id: a.id,
       titulo: a.titulo,
       descricao: a.descricao,
-      link: `https://www.youtube.com/watch?v=${a.youtubeId}`,
+      link: linkEdicaoAula(a),
       duracaoMin: a.duracaoMin ? String(a.duracaoMin) : "",
     })),
   };
@@ -119,16 +120,17 @@ function GestaoAcademyPage() {
     const { form } = editando;
     const aulas = [];
     for (const [i, a] of form.aulas.entries()) {
-      const youtubeId = extrairYoutubeId(a.link);
-      if (!youtubeId) {
-        toast.error(`Aula ${i + 1}: o link do YouTube não é válido.`);
+      const video = extrairVideo(a.link);
+      if (!video) {
+        toast.error(`Aula ${i + 1}: use um link do YouTube ou do Google Drive.`);
         return;
       }
       aulas.push({
         id: a.id,
         titulo: a.titulo.trim(),
         descricao: a.descricao.trim(),
-        youtubeId,
+        fonte: video.fonte,
+        videoId: video.videoId,
         duracaoMin: Number(a.duracaoMin) || 0,
       });
     }
@@ -257,8 +259,8 @@ function GestaoAcademyPage() {
             <div>
               <h1 className="font-display text-3xl font-semibold text-white">Gestão Academy</h1>
               <p className="mt-2 max-w-2xl text-sm text-white/80">
-                Cadastre cursos com aulas em vídeo do YouTube. Use vídeos "não listados" para que só
-                quem tem o link acesse.
+                Cadastre cursos com aulas em vídeo do YouTube ou do Google Drive. No YouTube, use
+                vídeos "não listados". No Drive, compartilhe o arquivo com quem deve assistir.
               </p>
             </div>
             {permitido ? (
@@ -370,7 +372,7 @@ function GestaoAcademyPage() {
               </label>
               <CampoCapa
                 url={editando.form.capaUrl}
-                primeiraAula={extrairYoutubeId(editando.form.aulas[0]?.link ?? "")}
+                primeiraAula={extrairVideo(editando.form.aulas[0]?.link ?? "")}
                 onMudar={(url) => mudarForm({ capaUrl: url })}
               />
               <EditorCertificado
@@ -418,7 +420,7 @@ function GestaoAcademyPage() {
               <div className="grid items-start gap-6 lg:grid-cols-2">
                 <fieldset className="grid gap-3">
                   <legend className="mb-1 text-sm font-semibold text-foreground">
-                    Aulas (vídeos do YouTube)
+                    Aulas (vídeos do YouTube ou Google Drive)
                   </legend>
                   {editando.form.aulas.map((a, i) => (
                     <div
@@ -469,7 +471,7 @@ function GestaoAcademyPage() {
                           required
                           value={a.link}
                           onChange={(e) => mudarAula(i, { link: e.target.value })}
-                          placeholder="Link do YouTube"
+                          placeholder="Link do YouTube ou do Google Drive"
                           aria-label={`Link da aula ${i + 1}`}
                         />
                         <Input
@@ -647,7 +649,7 @@ function CampoCapa({
   onMudar,
 }: {
   url: string;
-  primeiraAula: string | null;
+  primeiraAula: ReturnType<typeof extrairVideo>;
   onMudar: (url: string) => void;
 }) {
   const [enviando, setEnviando] = useState(false);
@@ -679,7 +681,9 @@ function CampoCapa({
     }
   }
 
-  const previa = url || (primeiraAula ? miniaturaYoutube(primeiraAula) : "");
+  // Vídeos do Drive não têm miniatura pública: sem capa enviada, a prévia fica vazia.
+  const previa =
+    url || (primeiraAula?.fonte === "youtube" ? miniaturaYoutube(primeiraAula.videoId) : "");
   return (
     <div className="grid gap-1.5 text-sm font-semibold text-foreground">
       Imagem de capa

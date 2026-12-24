@@ -5,11 +5,16 @@ import { supabase } from "@/integrations/supabase/client";
 // As tabelas da Academy ainda não constam na tipagem gerada do banco.
 const db = supabase as unknown as SupabaseClient<any>;
 
+// De onde vem o vídeo da aula: YouTube ou Google Drive.
+export type FonteAula = "youtube" | "drive";
+
 export type AulaAcademy = {
   id: string;
   titulo: string;
   descricao: string;
-  youtubeId: string;
+  fonte: FonteAula;
+  // Código do vídeo na fonte: ID do YouTube ou ID do arquivo no Drive.
+  videoId: string;
   duracaoMin: number;
   ordem: number;
 };
@@ -105,9 +110,49 @@ export function extrairYoutubeId(entrada: string): string | null {
   }
 }
 
-// Capa do curso: a imagem enviada ou, sem ela, a miniatura do vídeo da primeira aula.
+// Aceita o ID do arquivo de vídeo a partir de links do Google Drive (/file/d/ID, open?id=ID, uc?id=ID).
+export function extrairDriveId(entrada: string): string | null {
+  try {
+    const url = new URL(entrada.trim());
+    if (url.hostname.replace(/^www\./, "") !== "drive.google.com") return null;
+    const partes = url.pathname.split("/").filter(Boolean);
+    let id: string | null = null;
+    if (partes[0] === "file" && partes[1] === "d") id = partes[2] ?? null;
+    else if (partes[0] === "open" || partes[0] === "uc") id = url.searchParams.get("id");
+    return id && /^[A-Za-z0-9_-]{10,128}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+// Aceita um link do YouTube ou do Google Drive. Retorna null se não for nenhum dos dois.
+export function extrairVideo(entrada: string): { fonte: FonteAula; videoId: string } | null {
+  const youtubeId = extrairYoutubeId(entrada);
+  if (youtubeId) return { fonte: "youtube", videoId: youtubeId };
+  const driveId = extrairDriveId(entrada);
+  return driveId ? { fonte: "drive", videoId: driveId } : null;
+}
+
+// Endereço usado no iframe do player.
+export function urlEmbedAula(aula: Pick<AulaAcademy, "fonte" | "videoId">): string {
+  return aula.fonte === "drive"
+    ? `https://drive.google.com/file/d/${aula.videoId}/preview`
+    : `https://www.youtube-nocookie.com/embed/${aula.videoId}?rel=0`;
+}
+
+// Link que o editor mostra para a aula existente.
+export function linkEdicaoAula(aula: Pick<AulaAcademy, "fonte" | "videoId">): string {
+  return aula.fonte === "drive"
+    ? `https://drive.google.com/file/d/${aula.videoId}/view`
+    : `https://www.youtube.com/watch?v=${aula.videoId}`;
+}
+
+// Capa do curso: a imagem enviada ou, sem ela, a miniatura do YouTube da primeira aula.
+// Vídeos do Drive não têm miniatura pública, então sem capa enviada não há imagem.
 export function capaDoCurso(c: Pick<CursoAcademy, "capaUrl" | "aulas">): string | null {
-  return c.capaUrl || (c.aulas[0] ? miniaturaYoutube(c.aulas[0].youtubeId) : null);
+  const primeira = c.aulas[0];
+  if (c.capaUrl) return c.capaUrl;
+  return primeira?.fonte === "youtube" ? miniaturaYoutube(primeira.videoId) : null;
 }
 
 export function miniaturaYoutube(youtubeId: string) {
@@ -148,7 +193,8 @@ function lerCurso(c: Linha): CursoAcademy {
         id: a["id"],
         titulo: a["titulo"],
         descricao: a["descricao"] ?? "",
-        youtubeId: a["youtube_id"],
+        fonte: (a["fonte"] === "drive" ? "drive" : "youtube") as FonteAula,
+        videoId: (a["fonte"] === "drive" ? a["drive_id"] : a["youtube_id"]) ?? "",
         duracaoMin: Number(a["duracao_min"] ?? 0),
         ordem: Number(a["ordem"] ?? 0),
       }))
@@ -161,7 +207,7 @@ export async function listarCursos(): Promise<CursoAcademy[]> {
   const { data, error } = await db
     .from("academy_cursos")
     .select(
-      "id, titulo, descricao, categoria, instrutor, carga_horaria_min, publicado, nota_minima, capa_url, certificado_modelo, criado_em, academy_aulas(id, titulo, descricao, youtube_id, duracao_min, ordem), academy_perguntas(id, enunciado, opcoes, ordem)",
+      "id, titulo, descricao, categoria, instrutor, carga_horaria_min, publicado, nota_minima, capa_url, certificado_modelo, criado_em, academy_aulas(id, titulo, descricao, fonte, youtube_id, drive_id, duracao_min, ordem), academy_perguntas(id, enunciado, opcoes, ordem)",
     )
     .order("criado_em", { ascending: false });
   if (error) throw error;
@@ -169,7 +215,14 @@ export async function listarCursos(): Promise<CursoAcademy[]> {
 }
 
 export type DadosCurso = Omit<CursoAcademy, "id" | "aulas" | "perguntas"> & {
-  aulas: { id: string | null; titulo: string; descricao: string; youtubeId: string; duracaoMin: number }[];
+  aulas: {
+    id: string | null;
+    titulo: string;
+    descricao: string;
+    fonte: FonteAula;
+    videoId: string;
+    duracaoMin: number;
+  }[];
   perguntas: { enunciado: string; opcoes: string[]; correta: number }[];
 };
 
@@ -205,9 +258,14 @@ export async function salvarCurso(id: string | null, curso: DadosCurso) {
     if (error) throw error;
     // Aulas removidas da lista saem do ar (com comentários e progresso). As mantidas são só atualizadas.
     const mantidas = curso.aulas.map((a) => a.id).filter((x): x is string => x !== null);
-    const { data: existentes, error: erroLer } = await db.from("academy_aulas").select("id").eq("curso_id", cursoId);
+    const { data: existentes, error: erroLer } = await db
+      .from("academy_aulas")
+      .select("id")
+      .eq("curso_id", cursoId);
     if (erroLer) throw erroLer;
-    const remover = ((existentes ?? []) as Linha[]).map((e) => e["id"] as string).filter((x) => !mantidas.includes(x));
+    const remover = ((existentes ?? []) as Linha[])
+      .map((e) => e["id"] as string)
+      .filter((x) => !mantidas.includes(x));
     if (remover.length > 0) {
       const { error: erroApagar } = await db.from("academy_aulas").delete().in("id", remover);
       if (erroApagar) throw erroApagar;
@@ -227,7 +285,9 @@ export async function salvarCurso(id: string | null, curso: DadosCurso) {
       curso_id: cursoId,
       titulo: a.titulo,
       descricao: a.descricao,
-      youtube_id: a.youtubeId,
+      fonte: a.fonte,
+      youtube_id: a.fonte === "youtube" ? a.videoId : null,
+      drive_id: a.fonte === "drive" ? a.videoId : null,
       duracao_min: a.duracaoMin,
       ordem: i,
     };
@@ -357,7 +417,9 @@ export async function listarComentarios(aulaId: string): Promise<ComentarioAula[
 }
 
 export async function comentarAula(aulaId: string, email: string, mensagem: string) {
-  const { error } = await db.from("academy_comentarios").insert({ aula_id: aulaId, autor_email: email, mensagem });
+  const { error } = await db
+    .from("academy_comentarios")
+    .insert({ aula_id: aulaId, autor_email: email, mensagem });
   if (error) throw error;
 }
 
