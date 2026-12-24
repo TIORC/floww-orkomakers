@@ -185,6 +185,16 @@ export function podeExcluirCandidaturas(usuario: UsuarioLogado | null | undefine
   return usuario?.nivelAcesso === "desenvolvedor";
 }
 
+// Excluir processo seletivo (a vaga, com as inscrições): RH (administradores), conta master e Desenvolvedor do Sistema.
+export function podeExcluirProcessosSeletivos(usuario: UsuarioLogado | null | undefined) {
+  if (!usuario) return false;
+  return (
+    usuario.acessoMaster ||
+    usuario.nivelAcesso === "administrador" ||
+    usuario.nivelAcesso === "desenvolvedor"
+  );
+}
+
 // Excluir a própria solicitação de aviso: só Administradores e Desenvolvedor do Sistema. O banco confere pelo papel protegido.
 export function podeExcluirSolicitacoesAvisos(usuario: UsuarioLogado | null | undefined) {
   if (!usuario) return false;
