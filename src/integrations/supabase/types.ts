@@ -2400,6 +2400,10 @@ export type Database = {
         Returns: string[]
       }
       normalizar_nome_banco: { Args: { nome: string }; Returns: string }
+      pdi_planos_liderado: {
+        Args: { p_colaborador_email: string }
+        Returns: Json
+      }
       pdi_situacao_equipe: {
         Args: Record<PropertyKey, never>
         Returns: {
