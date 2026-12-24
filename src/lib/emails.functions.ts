@@ -191,6 +191,27 @@ export const publicarComunicado = createServerFn({ method: "POST" })
       if (erroDestinatarios) throw new Error(erroDestinatarios.message);
     }
 
+    // Aviso no sino de notificações de cada destinatário, com o texto de acordo com o público.
+    const textoNotificacao =
+      data.publicoTipo === "todos"
+        ? "Um comunicado para a organização foi publicado!"
+        : data.publicoTipo === "unidade"
+          ? "Um comunicado para a sua região foi publicado!"
+          : data.publicoTipo === "departamento"
+            ? "Um comunicado para o seu departamento foi publicado!"
+            : "Um comunicado do seu gestor foi publicado!";
+    const notificacoes = emails.map((email) => ({
+      destinatario_email: email,
+      tipo: "comunicado",
+      texto: textoNotificacao,
+    }));
+    for (let i = 0; i < notificacoes.length; i += 500) {
+      const { error: erroNotificacoes } = await (admin as unknown as SupabaseClient<any>)
+        .from("notificacoes")
+        .insert(notificacoes.slice(i, i + 500));
+      if (erroNotificacoes) throw new Error(erroNotificacoes.message);
+    }
+
     const html = layout(data.titulo, `<p>${escapar(data.mensagem).replace(/\n/g, "<br>")}</p>`);
     const resultado = { enviados: 0, pulados: 0, erros: 0 };
     for (const email of emails) {
