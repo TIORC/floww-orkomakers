@@ -53,7 +53,7 @@ function LeituraObrigatoria({
       aria-modal="true"
       aria-labelledby="comunicado-obrigatorio-titulo"
     >
-      <div className="flex h-[90vh] w-[96vw] max-w-[96vw] flex-col rounded-2xl border border-panel-active bg-panel shadow-2xl">
+      <div className="flex h-[85vh] max-h-[90vh] w-full max-w-[1100px] flex-col rounded-2xl border border-panel-active bg-panel shadow-2xl">
         <header className="border-b border-panel-active px-6 py-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-brand">
             Comunicado obrigatório{total > 1 ? ` (1 de ${total})` : ""}
