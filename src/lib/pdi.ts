@@ -14,6 +14,9 @@ export type ObjetivoPdi = {
 export type PlanoPdi = {
   id: string;
   titulo: string;
+  tipo: string | null;
+  categoria: string | null;
+  dataInicio: string | null;
   prazo: string | null;
   finalizado: boolean;
   objetivos: ObjetivoPdi[];
@@ -35,7 +38,7 @@ export async function listarPlanosPdi(email: string): Promise<PlanoPdi[]> {
   const { data, error } = await db
     .from("planos_desenvolvimento")
     .select(
-      "id, titulo, prazo, finalizado_em, pdi_objetivos(id, descricao, prazo, concluido, criado_em)",
+      "id, titulo, tipo, categoria, data_inicio, prazo, finalizado_em, pdi_objetivos(id, descricao, prazo, concluido, criado_em)",
     )
     .ilike("colaborador_email", email)
     .order("criado_em", { ascending: false });
@@ -43,6 +46,9 @@ export async function listarPlanosPdi(email: string): Promise<PlanoPdi[]> {
   return ((data ?? []) as Record<string, any>[]).map((p) => ({
     id: p["id"],
     titulo: p["titulo"],
+    tipo: p["tipo"] ?? null,
+    categoria: p["categoria"] ?? null,
+    dataInicio: p["data_inicio"] ?? null,
     prazo: p["prazo"] ?? null,
     finalizado: Boolean(p["finalizado_em"]),
     objetivos: ((p["pdi_objetivos"] ?? []) as Record<string, any>[])

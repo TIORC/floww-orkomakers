@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ClipboardCheck, Plus, Sparkles, Target, Trash2, X } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronDown, CheckCircle2, ClipboardCheck, Circle, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { CriarPlanoDialog } from "@/components/pdi/criar-plano-dialog";
@@ -15,12 +16,17 @@ import {
   alternarObjetivoPdi,
   excluirPlanoPdi,
   formatarDataISO,
+  hojeISO,
   listarExclusoesPdi,
+  listarPdiLiderado,
   listarPlanosPdi,
   situacaoPlano,
   type ObjetivoPdi,
+  type PlanoLiderado,
   type PlanoPdi,
+  type TarefaLiderado,
 } from "@/lib/pdi";
+import { sanitizarComunicadoHtml } from "@/lib/sanitizar-comunicado";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/planos-desenvolvimento")({
@@ -33,15 +39,201 @@ export const Route = createFileRoute("/planos-desenvolvimento")({
 const ABAS = ["Ativos", "Finalizados", "Expirados"] as const;
 type Aba = (typeof ABAS)[number];
 
+// Um plano da lista: o próprio gestor (editável) ou um liderado da equipe (só leitura).
+type ItemPlano =
+  | {
+      tipo: "proprio";
+      chave: string;
+      situacao: Aba;
+      plano: PlanoPdi;
+      donoEmail: string;
+      donoNome: string;
+    }
+  | {
+      tipo: "equipe";
+      chave: string;
+      situacao: Aba;
+      plano: PlanoLiderado;
+      donoEmail: string;
+      donoNome: string;
+    };
+
+// Mesma regra de situacaoPlano, para os planos lidos da equipe.
+function situacaoLiderado(plano: PlanoLiderado): Aba {
+  if (plano.finalizado) return "Finalizados";
+  if (plano.prazo && plano.prazo < hojeISO()) return "Expirados";
+  return "Ativos";
+}
+
+// Abrir e fechar: a altura cresce ou encolhe, com fade. Usado em todo conteúdo que abre ao clicar.
+const TRANSICAO_ABERTURA = {
+  initial: { height: 0, opacity: 0 },
+  animate: { height: "auto", opacity: 1 },
+  exit: { height: 0, opacity: 0 },
+  transition: { duration: 0.25, ease: "easeInOut" as const },
+};
+
+// Tarefa de um liderado, no formato de sub-card: título, tipo, barra azul e chevron que mostra o detalhe.
+function CartaoTarefaEquipe({ tarefa }: { tarefa: TarefaLiderado }) {
+  const [aberta, setAberta] = useState(false);
+  const percentual = tarefa.concluido ? 100 : 0;
+  return (
+    <div className="grid gap-2 rounded-xl border border-panel-active bg-background p-4">
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={aberta}
+        onClick={() => setAberta((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setAberta((v) => !v);
+          }
+        }}
+        className="flex cursor-pointer items-start justify-between gap-3"
+      >
+        <div className="min-w-0">
+          <p className="font-semibold text-white">{tarefa.descricao}</p>
+          {tarefa.tipo ? <p className="text-xs text-white/60">{tarefa.tipo}</p> : null}
+        </div>
+        <ChevronDown
+          className={cn(
+            "size-4 shrink-0 text-white/60 transition-transform",
+            aberta && "rotate-180",
+          )}
+          aria-hidden
+        />
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-blue-600" style={{ width: `${percentual}%` }} />
+      </div>
+      <div className="flex items-center justify-between text-xs text-white/70">
+        <span className="font-semibold text-blue-400">{percentual}%</span>
+        <span>{tarefa.concluido ? "Concluída" : "Pendente"}</span>
+      </div>
+      <AnimatePresence initial={false}>
+        {aberta && tarefa.detalhe ? (
+          <motion.div key="detalhe" {...TRANSICAO_ABERTURA} className="overflow-hidden">
+            <div
+              className="text-sm text-white/80 [overflow-wrap:anywhere] [&_a]:text-brand [&_a]:underline [&_li]:list-item [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+              dangerouslySetInnerHTML={{ __html: sanitizarComunicadoHtml(tarefa.detalhe) }}
+            />
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// Cabeçalho de um plano na lista: título, datas, etiquetas (tipo e categoria) e barra de progresso.
+function CabecalhoPlano({
+  titulo,
+  dono,
+  tipo,
+  categoria,
+  dataInicio,
+  prazo,
+  feitos,
+  total,
+  rotulo,
+  acao,
+  aberto,
+  aoAlternar,
+}: {
+  titulo: string;
+  dono?: string;
+  tipo: string | null;
+  categoria: string | null;
+  dataInicio: string | null;
+  prazo: string | null;
+  feitos: number;
+  total: number;
+  rotulo: string;
+  acao?: ReactNode;
+  aberto: boolean;
+  aoAlternar: () => void;
+}) {
+  const percentual = total ? Math.round((feitos / total) * 100) : 0;
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-expanded={aberto}
+      onClick={aoAlternar}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          aoAlternar();
+        }
+      }}
+      className="cursor-pointer"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          {dono ? (
+            <p className="text-xs font-semibold uppercase tracking-wide text-brand">{dono}</p>
+          ) : null}
+          <h3 className="font-medium uppercase text-white">{titulo}</h3>
+          <p className="mt-1 flex flex-wrap gap-x-4 text-xs text-white/70">
+            {dataInicio ? <span>Iniciou {formatarDataISO(dataInicio)}</span> : null}
+            {prazo ? <span>Previsto {formatarDataISO(prazo)}</span> : null}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-start justify-end gap-2">
+          {tipo ? (
+            <span className="rounded bg-brand px-2 py-0.5 text-xs font-semibold text-slate-900">
+              {tipo}
+            </span>
+          ) : null}
+          {categoria ? (
+            <span className="rounded bg-brand px-2 py-0.5 text-xs font-semibold text-slate-900">
+              {categoria}
+            </span>
+          ) : null}
+          {acao ? (
+            <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+              {acao}
+            </span>
+          ) : null}
+          <ChevronDown
+            className={cn("size-4 text-white/60 transition-transform", aberto && "rotate-180")}
+            aria-hidden
+          />
+        </div>
+      </div>
+      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-green-600" style={{ width: `${percentual}%` }} />
+      </div>
+      <div className="mt-1 flex items-center justify-between text-xs text-white/70">
+        <span className="font-semibold text-green-500">{percentual}%</span>
+        <span>
+          {feitos} de {total} {rotulo}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function PlanosDesenvolvimento() {
   const [aba, setAba] = useState<Aba>("Ativos");
-  const [novidadeAberta, setNovidadeAberta] = useState(true);
+  // "todos" mostra o próprio gestor e a equipe; senão, o e-mail de uma pessoa.
+  const [pessoaFiltro, setPessoaFiltro] = useState<string>("todos");
   // Perfil aberto pelo olho de um cartão da equipe (só leitura).
   const [perfilAberto, setPerfilAberto] = useState<string | null>(null);
   const { data: usuario, isPending: carregandoUsuario } = useUsuarioLogado();
   const emailUsuario = usuario?.email ?? "";
   const queryClient = useQueryClient();
   const [criarAberto, setCriarAberto] = useState(false);
+  // Cards da lista: o conteúdo (tarefas ou objetivos) aparece ao clicar no card.
+  const [cardsAbertos, setCardsAbertos] = useState<Set<string>>(() => new Set());
+  function alternarCard(chave: string) {
+    setCardsAbertos((atual) => {
+      const proximo = new Set(atual);
+      if (proximo.has(chave)) proximo.delete(chave);
+      else proximo.add(chave);
+      return proximo;
+    });
+  }
   const { data: exclusoes = [] } = useQuery({
     queryKey: ["pdi-exclusoes", emailUsuario],
     queryFn: () => listarExclusoesPdi(emailUsuario),
@@ -53,8 +245,6 @@ function PlanosDesenvolvimento() {
     queryFn: () => listarPlanosPdi(emailUsuario),
     enabled: Boolean(emailUsuario),
   });
-  const planosDaAba = planos.filter((p) => situacaoPlano(p) === aba);
-  const totalObjetivos = planos.reduce((soma, p) => soma + p.objetivos.length, 0);
 
   async function recarregar() {
     await queryClient.invalidateQueries({ queryKey: ["pdi-planos"] });
@@ -104,6 +294,42 @@ function PlanosDesenvolvimento() {
   const carregandoEquipe = carregandoUsuario || equipeDireta.isPending || organograma.isPending;
   const erroEquipe = equipeDireta.isError || organograma.isError;
 
+  // Planos da equipe: só para quem é líder (o RPC pdi_planos_liderado aceita só liderados diretos).
+  const podeVerPlanosEquipe = Boolean(emailUsuario) && emailGestor === emailUsuario;
+  const planosEquipe = useQueries({
+    queries: equipe.map((pessoa) => ({
+      queryKey: ["pdi-liderado", pessoa.email],
+      queryFn: () => listarPdiLiderado(pessoa.email),
+      enabled: podeVerPlanosEquipe,
+    })),
+  });
+  const itens: ItemPlano[] = [
+    ...planos.map((plano): ItemPlano => ({
+      tipo: "proprio",
+      chave: `eu-${plano.id}`,
+      situacao: situacaoPlano(plano),
+      plano,
+      donoEmail: emailUsuario,
+      donoNome: usuario?.nome ?? "Você",
+    })),
+    ...(podeVerPlanosEquipe
+      ? equipe.flatMap((pessoa, i) =>
+          (planosEquipe[i]?.data ?? []).map((plano): ItemPlano => ({
+            tipo: "equipe",
+            chave: `${pessoa.email}-${plano.id}`,
+            situacao: situacaoLiderado(plano),
+            plano,
+            donoEmail: pessoa.email,
+            donoNome: pessoa.nome,
+          })),
+        )
+      : []),
+  ];
+  const itensDaAba = itens.filter(
+    (item) =>
+      item.situacao === aba && (pessoaFiltro === "todos" || item.donoEmail === pessoaFiltro),
+  );
+
   return (
     <div className="flex min-h-screen w-full bg-background">
       <PainelSidebar />
@@ -143,31 +369,7 @@ function PlanosDesenvolvimento() {
         ) : null}
 
         <section className="rounded-2xl border border-panel-active bg-panel p-6">
-          {novidadeAberta ? (
-            <div className="flex items-center gap-3 rounded-xl border border-brand/40 bg-brand/10 px-4 py-3">
-              <Sparkles className="size-4 shrink-0 text-brand" aria-hidden />
-              <p className="min-w-0 flex-1 text-sm text-white">
-                Novidade! Organize seus objetivos e acompanhe seu desenvolvimento.
-              </p>
-              <button
-                type="button"
-                onClick={() => setCriarAberto(true)}
-                className="text-sm font-semibold text-brand underline underline-offset-4"
-              >
-                Criar meu PDI
-              </button>
-              <button
-                type="button"
-                aria-label="Fechar novidade"
-                onClick={() => setNovidadeAberta(false)}
-                className="rounded-md p-1 text-white/70 transition hover:bg-white/10 hover:text-white"
-              >
-                <X className="size-4" aria-hidden />
-              </button>
-            </div>
-          ) : null}
-
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div role="tablist" className="flex gap-1 rounded-lg bg-background p-1">
               {ABAS.map((item) => (
                 <button
@@ -185,6 +387,27 @@ function PlanosDesenvolvimento() {
                 </button>
               ))}
             </div>
+            {podeVerPlanosEquipe && equipe.length > 0 ? (
+              <div className="grid gap-1">
+                <label htmlFor="filtro-pessoa-pdi" className="text-xs font-semibold text-white/70">
+                  Pessoa
+                </label>
+                <select
+                  id="filtro-pessoa-pdi"
+                  value={pessoaFiltro}
+                  onChange={(e) => setPessoaFiltro(e.target.value)}
+                  className="rounded-lg border border-panel-active bg-background px-3 py-2 text-sm text-white outline-none focus:border-brand"
+                >
+                  <option value="todos">Eu e minha equipe</option>
+                  <option value={emailUsuario}>Só eu</option>
+                  {equipe.map((pessoa) => (
+                    <option key={pessoa.email} value={pessoa.email}>
+                      {pessoa.nome}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
             <button
               type="button"
               onClick={() => setCriarAberto(true)}
@@ -199,73 +422,133 @@ function PlanosDesenvolvimento() {
             <div
               className={cn(
                 "flex min-h-[26rem] flex-col rounded-2xl bg-background p-6",
-                planosDaAba.length === 0 && "items-center justify-center p-8 text-center",
+                itensDaAba.length === 0 && "items-center justify-center p-8 text-center",
               )}
             >
-              {planosDaAba.length > 0 ? (
+              {itensDaAba.length > 0 ? (
                 <ul className="grid gap-4">
-                  {planosDaAba.map((plano) => {
+                  {itensDaAba.map((item) => {
+                    if (item.tipo === "equipe") {
+                      const tarefas = item.plano.blocos.flatMap((b) => b.tarefas);
+                      const feitasEquipe = tarefas.filter((t) => t.concluido).length;
+                      return (
+                        <li
+                          key={item.chave}
+                          className="rounded-xl border border-panel-active bg-panel p-4"
+                        >
+                          <CabecalhoPlano
+                            titulo={item.plano.titulo}
+                            dono={item.donoNome}
+                            tipo={item.plano.tipo}
+                            categoria={item.plano.categoria}
+                            dataInicio={item.plano.dataInicio}
+                            prazo={item.plano.prazo}
+                            feitos={feitasEquipe}
+                            total={tarefas.length}
+                            rotulo="tarefas"
+                            aberto={cardsAbertos.has(item.chave)}
+                            aoAlternar={() => alternarCard(item.chave)}
+                          />
+                          <AnimatePresence initial={false}>
+                            {cardsAbertos.has(item.chave) ? (
+                              <motion.div
+                                key="corpo"
+                                {...TRANSICAO_ABERTURA}
+                                className="overflow-hidden"
+                              >
+                                <div className="mt-3 grid gap-5">
+                                  {item.plano.blocos.map((bloco, i) => (
+                                    <div key={`${bloco.titulo}-${i}`} className="grid gap-3">
+                                      <div>
+                                        {bloco.titulo ? (
+                                          <p className="font-semibold text-white">{bloco.titulo}</p>
+                                        ) : null}
+                                        {bloco.descricao ? (
+                                          <p className="text-sm text-white/70">{bloco.descricao}</p>
+                                        ) : null}
+                                      </div>
+                                      {bloco.tarefas.map((tarefa) => (
+                                        <CartaoTarefaEquipe key={tarefa.id} tarefa={tarefa} />
+                                      ))}
+                                    </div>
+                                  ))}
+                                </div>
+                              </motion.div>
+                            ) : null}
+                          </AnimatePresence>
+                        </li>
+                      );
+                    }
+                    const plano = item.plano;
                     const feitos = plano.objetivos.filter((o) => o.concluido).length;
-                    const percentual = plano.objetivos.length
-                      ? Math.round((feitos / plano.objetivos.length) * 100)
-                      : 0;
                     return (
                       <li
                         key={plano.id}
                         className="rounded-xl border border-panel-active bg-panel p-4"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <h3 className="font-semibold text-white">{plano.titulo}</h3>
-                            <p className="text-xs text-white/70">
-                              {feitos} de {plano.objetivos.length} objetivos
-                              {plano.prazo ? ` · até ${formatarDataISO(plano.prazo)}` : ""}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            aria-label={`Excluir o plano ${plano.titulo}`}
-                            onClick={() => excluir(plano)}
-                            className="rounded-md p-1 text-white/60 hover:bg-white/10 hover:text-white"
-                          >
-                            <Trash2 className="size-4" aria-hidden />
-                          </button>
-                        </div>
-                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                          <div
-                            className="h-full rounded-full bg-brand"
-                            style={{ width: `${percentual}%` }}
-                          />
-                        </div>
-                        <ul className="mt-3 grid gap-2">
-                          {plano.objetivos.map((objetivo) => (
-                            <li key={objetivo.id}>
-                              <label className="flex cursor-pointer items-start gap-2 text-sm text-white">
-                                <input
-                                  type="checkbox"
-                                  checked={objetivo.concluido}
-                                  onChange={() => alternar(plano, objetivo)}
-                                  className="mt-0.5 size-4 accent-[var(--color-brand,#facc15)]"
-                                />
-                                <span
-                                  className={cn(objetivo.concluido && "text-white/50 line-through")}
-                                >
-                                  {objetivo.descricao}
-                                  {objetivo.prazo ? (
-                                    <span className="ml-2 text-xs text-white/60">
-                                      até {formatarDataISO(objetivo.prazo)}
-                                    </span>
-                                  ) : null}
-                                </span>
-                              </label>
-                            </li>
-                          ))}
-                        </ul>
+                        <CabecalhoPlano
+                          titulo={plano.titulo}
+                          tipo={plano.tipo}
+                          categoria={plano.categoria}
+                          dataInicio={plano.dataInicio}
+                          prazo={plano.prazo}
+                          feitos={feitos}
+                          total={plano.objetivos.length}
+                          rotulo="objetivos"
+                          aberto={cardsAbertos.has(`eu-${plano.id}`)}
+                          aoAlternar={() => alternarCard(`eu-${plano.id}`)}
+                          acao={
+                            <button
+                              type="button"
+                              aria-label={`Excluir o plano ${plano.titulo}`}
+                              onClick={() => excluir(plano)}
+                              className="rounded-md p-1 text-white/60 hover:bg-white/10 hover:text-white"
+                            >
+                              <Trash2 className="size-4" aria-hidden />
+                            </button>
+                          }
+                        />
+                        <AnimatePresence initial={false}>
+                          {cardsAbertos.has(`eu-${plano.id}`) ? (
+                            <motion.div
+                              key="objetivos"
+                              {...TRANSICAO_ABERTURA}
+                              className="overflow-hidden"
+                            >
+                              <ul className="mt-3 grid gap-2">
+                                {plano.objetivos.map((objetivo) => (
+                                  <li key={objetivo.id}>
+                                    <label className="flex cursor-pointer items-start gap-2 text-sm text-white">
+                                      <input
+                                        type="checkbox"
+                                        checked={objetivo.concluido}
+                                        onChange={() => alternar(plano, objetivo)}
+                                        className="mt-0.5 size-4 accent-[var(--color-brand,#facc15)]"
+                                      />
+                                      <span
+                                        className={cn(
+                                          objetivo.concluido && "text-white/50 line-through",
+                                        )}
+                                      >
+                                        {objetivo.descricao}
+                                        {objetivo.prazo ? (
+                                          <span className="ml-2 text-xs text-white/60">
+                                            até {formatarDataISO(objetivo.prazo)}
+                                          </span>
+                                        ) : null}
+                                      </span>
+                                    </label>
+                                  </li>
+                                ))}
+                              </ul>
+                            </motion.div>
+                          ) : null}
+                        </AnimatePresence>
                       </li>
                     );
                   })}
                 </ul>
-              ) : planos.length === 0 ? (
+              ) : itens.length === 0 ? (
                 <>
                   <div className="flex size-40 items-center justify-center rounded-full bg-panel-active">
                     <ClipboardCheck className="size-16 text-brand" aria-hidden />
@@ -334,20 +617,6 @@ function PlanosDesenvolvimento() {
                     )}
                   </div>
                 )}
-              </div>
-
-              <div>
-                <h2 className="font-display text-lg font-semibold text-white">Mapa de objetivos</h2>
-                <p className="text-xs text-white/70">
-                  Acompanhe os objetivos dos seus planos e os que já foram concluídos.
-                </p>
-                <button
-                  type="button"
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-brand bg-transparent px-4 py-2.5 text-sm font-semibold text-brand transition hover:bg-brand/10"
-                >
-                  <Target className="size-4" aria-hidden />
-                  Ver todos os objetivos ({totalObjetivos})
-                </button>
               </div>
             </aside>
           </div>

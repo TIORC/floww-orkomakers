@@ -47,7 +47,9 @@ async function listarComunicados(): Promise<Comunicado[]> {
   if (error) throw error;
   const lista = data ?? [];
 
-  const emails = [...new Set(lista.map((c) => c.autor_email).filter((e): e is string => Boolean(e)))];
+  const emails = [
+    ...new Set(lista.map((c) => c.autor_email).filter((e): e is string => Boolean(e))),
+  ];
   const autores: Record<string, Autor> = {};
   if (emails.length > 0) {
     const { data: pessoas } = await supabase
@@ -62,7 +64,10 @@ async function listarComunicados(): Promise<Comunicado[]> {
       };
     }
   }
-  return lista.map((c) => ({ ...c, autor: c.autor_email ? autores[c.autor_email] ?? null : null }));
+  return lista.map((c) => ({
+    ...c,
+    autor: c.autor_email ? (autores[c.autor_email] ?? null) : null,
+  }));
 }
 
 function AutorComunicado({ autor }: { autor: Autor }) {
@@ -138,12 +143,17 @@ function LerComunicado({ comunicado, onFechar }: { comunicado: Comunicado; onFec
         role="dialog"
         aria-modal="true"
         aria-labelledby="ler-comunicado-titulo"
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-brand/40 bg-panel shadow-2xl"
+        className="flex h-[85vh] max-h-[90vh] w-full max-w-[1100px] flex-col rounded-2xl border border-brand/40 bg-panel shadow-2xl"
       >
         <header className="flex items-start justify-between gap-4 border-b border-brand/30 px-6 py-4">
           <div>
-            <p className="text-xs text-white/70">{new Date(comunicado.publicado_em).toLocaleString("pt-BR")}</p>
-            <h2 id="ler-comunicado-titulo" className="mt-1 font-display text-xl font-semibold text-white">
+            <p className="text-xs text-white/70">
+              {new Date(comunicado.publicado_em).toLocaleString("pt-BR")}
+            </p>
+            <h2
+              id="ler-comunicado-titulo"
+              className="mt-1 font-display text-xl font-semibold text-white"
+            >
               {comunicado.titulo}
             </h2>
           </div>
@@ -165,7 +175,9 @@ function LerComunicado({ comunicado, onFechar }: { comunicado: Comunicado; onFec
           {comunicado.mensagem_html ? (
             <div
               className="text-sm text-white/90 [&_a]:text-brand [&_a]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-brand [&_blockquote]:pl-3 [&_blockquote]:italic [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-bold [&_h3]:text-lg [&_h3]:font-semibold [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6"
-              dangerouslySetInnerHTML={{ __html: sanitizarComunicadoHtml(comunicado.mensagem_html) }}
+              dangerouslySetInnerHTML={{
+                __html: sanitizarComunicadoHtml(comunicado.mensagem_html),
+              }}
             />
           ) : (
             <p className="whitespace-pre-line text-sm text-white/90">{comunicado.mensagem}</p>
@@ -181,7 +193,7 @@ function ComunicadosPage() {
   const [abaEscolhida, setAba] = useState<Aba | null>(null);
   const [aberto, setAberto] = useState(false);
   const { data: usuario, isPending: carregandoUsuario } = useUsuarioLogado();
-  // Administradores e Desenvolvedor do Sistema criam "Novo Comunicado Geral"; os demais veem o rótulo padrão.
+  // Só Administradores e Desenvolvedor do Sistema publicam "Novo Comunicado Geral" (empresa, departamento ou unidade).
   const gestorComunicados = podeVerMenuRH(usuario);
   const rotuloBotao = gestorComunicados ? "Novo Comunicado Geral" : "Publicar comunicado";
   const [abertoTime, setAbertoTime] = useState(false);
@@ -215,7 +227,11 @@ function ComunicadosPage() {
       <PainelSidebar />
       <main className="min-w-0 flex-1 px-4 pb-10 pt-24 sm:px-6 lg:px-10">
         <section className="min-h-[34rem] rounded-2xl border border-brand/40 bg-panel p-6 sm:p-8">
-          <PublicarComunicadoDialog aberto={aberto} onFechar={() => setAberto(false)} titulo={rotuloBotao} />
+          <PublicarComunicadoDialog
+            aberto={aberto}
+            onFechar={() => setAberto(false)}
+            titulo={rotuloBotao}
+          />
           {comunicaTime ? (
             <PublicarComunicadoDialog
               aberto={abertoTime}
@@ -230,7 +246,8 @@ function ComunicadosPage() {
             <div>
               <h1 className="font-display text-3xl font-semibold text-white">Comunicados</h1>
               <p className="mt-2 max-w-2xl text-sm text-white/80">
-                Melhore a comunicação na sua empresa com novidades e informações compartilhadas em um só lugar.
+                Melhore a comunicação na sua empresa com novidades e informações compartilhadas em
+                um só lugar.
               </p>
             </div>
             <div className="flex min-h-9 flex-wrap items-center gap-3">
@@ -245,13 +262,15 @@ function ComunicadosPage() {
                       Comunicar Meu Time
                     </button>
                   ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setAberto(true)}
-                    className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-slate-900 shadow hover:brightness-110"
-                  >
-                    {rotuloBotao}
-                  </button>
+                  {gestorComunicados ? (
+                    <button
+                      type="button"
+                      onClick={() => setAberto(true)}
+                      className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-slate-900 shadow hover:brightness-110"
+                    >
+                      {rotuloBotao}
+                    </button>
+                  ) : null}
                 </>
               )}
             </div>
@@ -280,7 +299,10 @@ function ComunicadosPage() {
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <label className="relative min-w-[16rem] flex-1">
               <span className="sr-only">Buscar pelo assunto</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-brand" aria-hidden />
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-brand"
+                aria-hidden
+              />
               <input
                 type="search"
                 value={busca}
@@ -321,16 +343,26 @@ function ComunicadosPage() {
           ) : todos.length === 0 || (lista.length === 0 && semFiltros) ? (
             <EmptyComunicados destaque={aba === "destaque" && todos.length > 0} />
           ) : lista.length === 0 ? (
-            <p className="mt-10 text-center text-sm text-white/70">Nenhum comunicado encontrado com esses filtros.</p>
+            <p className="mt-10 text-center text-sm text-white/70">
+              Nenhum comunicado encontrado com esses filtros.
+            </p>
           ) : (
             <div className="mt-6 overflow-x-auto">
               <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-brand/50 text-white">
-                    <th scope="col" className="px-3 py-3 font-semibold">Assunto</th>
-                    <th scope="col" className="px-3 py-3 font-semibold">Publicação</th>
-                    <th scope="col" className="px-3 py-3 font-semibold">Autor</th>
-                    <th scope="col" className="px-3 py-3 font-semibold">Leitura</th>
+                    <th scope="col" className="px-3 py-3 font-semibold">
+                      Assunto
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-semibold">
+                      Publicação
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-semibold">
+                      Autor
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-semibold">
+                      Leitura
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -348,7 +380,13 @@ function ComunicadosPage() {
                       <td className="whitespace-nowrap px-3 py-3 text-white/80">
                         {new Date(c.publicado_em).toLocaleDateString("pt-BR")}
                       </td>
-                      <td className="px-3 py-3">{c.autor ? <AutorComunicado autor={c.autor} /> : <span className="text-white/50">—</span>}</td>
+                      <td className="px-3 py-3">
+                        {c.autor ? (
+                          <AutorComunicado autor={c.autor} />
+                        ) : (
+                          <span className="text-white/50">—</span>
+                        )}
+                      </td>
                       <td className="px-3 py-3">
                         <PilulaLeitura situacao={leitura[c.id]} />
                       </td>
