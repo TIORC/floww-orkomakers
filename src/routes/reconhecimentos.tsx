@@ -26,6 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { listarCargos } from "@/lib/cargos";
 import { aplicarSomenteAtivos } from "@/lib/desligamento";
 import { ehParaMim, normalizar, type Mencao, type TipoMencao } from "@/lib/reconhecimentos";
+import { notificarMencoes } from "@/lib/reconhecimentos-notificacoes";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/reconhecimentos")({
@@ -574,6 +575,19 @@ function ReconhecimentosPage() {
           })),
         );
         if (erroMencoes) throw erroMencoes;
+      }
+
+      // A publicação já está salva: se o aviso no sininho falhar, só registramos o erro.
+      try {
+        await notificarMencoes({
+          autorEmail: usuario?.email ?? "",
+          autorNome: meuNome,
+          autorFoto: usuario?.fotoUrl ?? null,
+          tipo,
+          mencoes,
+        });
+      } catch (erroNotificacao) {
+        console.error("Falha ao enviar os avisos da publicação", erroNotificacao);
       }
     },
     onSuccess: () => {
