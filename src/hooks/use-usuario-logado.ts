@@ -222,6 +222,17 @@ export function podeVerTodosOsSetores(usuario: UsuarioLogado | null | undefined)
   );
 }
 
+// Renomear cargo (o nome que aparece no descritivo e no arquivo): Desenvolvedor do Sistema e Administradores.
+// O banco confere a mesma regra em renomear_cargo (seguranca_administracao).
+export function podeRenomearCargo(usuario: UsuarioLogado | null | undefined) {
+  if (!usuario) return false;
+  return (
+    usuario.acessoMaster ||
+    usuario.nivelAcesso === "administrador" ||
+    usuario.nivelAcesso === "desenvolvedor"
+  );
+}
+
 // Quem pode anunciar promoção de colaborador: só Desenvolvedor do Sistema e Administradores.
 export function podeAnunciarPromocao(usuario: UsuarioLogado | null | undefined) {
   if (!usuario) return false;

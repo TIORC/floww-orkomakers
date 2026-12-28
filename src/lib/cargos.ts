@@ -140,14 +140,18 @@ export function podeVerDescritivo(cargoDaPessoa: string, cargoAlvo: string) {
 }
 
 function compararHierarquia(a: Cargo, b: Cargo) {
-  return posicaoHierarquica(a.nome) - posicaoHierarquica(b.nome) || a.nome.localeCompare(b.nome, "pt-BR");
+  return (
+    posicaoHierarquica(a.nome) - posicaoHierarquica(b.nome) || a.nome.localeCompare(b.nome, "pt-BR")
+  );
 }
 
 // Cargos ordenados por nível hierárquico (Coordenador > Líder > Analista > Assistente > Auxiliar > Estagiário).
 export async function listarCargos(): Promise<Cargo[]> {
   const { data, error } = await db
     .from("cargos")
-    .select("id, nome, cbo, setor, descritivo, descritivo_detalhes, cargo_senioridades(id, nivel, faixa_minima, salario_base, faixa_maxima, ordem)")
+    .select(
+      "id, nome, cbo, setor, descritivo, descritivo_detalhes, cargo_senioridades(id, nivel, faixa_minima, salario_base, faixa_maxima, ordem)",
+    )
     .order("nome", { ascending: true });
   if (error) throw error;
 
@@ -159,7 +163,10 @@ export async function listarCargos(): Promise<Cargo[]> {
       cbo: String(item["cbo"] ?? ""),
       setor: String(item["setor"] ?? ""),
       descritivo: String(item["descritivo"] ?? ""),
-      descritivoDetalhes: lerDetalhes(item["descritivo_detalhes"], String(item["descritivo"] ?? "")),
+      descritivoDetalhes: lerDetalhes(
+        item["descritivo_detalhes"],
+        String(item["descritivo"] ?? ""),
+      ),
       senioridades: [...senioridades]
         .sort((a, b) => Number(a["ordem"] ?? 0) - Number(b["ordem"] ?? 0))
         .map((senioridade) => ({
@@ -175,7 +182,11 @@ export async function listarCargos(): Promise<Cargo[]> {
 }
 
 // Cria ou atualiza o cargo e substitui as senioridades dele pelas informadas.
-export async function salvarCargo(id: string | null, dados: DadosCargo, senioridades: DadosSenioridade[]) {
+export async function salvarCargo(
+  id: string | null,
+  dados: DadosCargo,
+  senioridades: DadosSenioridade[],
+) {
   let cargoId = id;
   const registro = {
     nome: dados.nome,
@@ -194,7 +205,10 @@ export async function salvarCargo(id: string | null, dados: DadosCargo, seniorid
   }
 
   // Substitui as senioridades: remove as antigas e grava as da tela na ordem informada.
-  const { error: erroRemover } = await db.from("cargo_senioridades").delete().eq("cargo_id", cargoId);
+  const { error: erroRemover } = await db
+    .from("cargo_senioridades")
+    .delete()
+    .eq("cargo_id", cargoId);
   if (erroRemover) throw erroRemover;
 
   if (senioridades.length > 0) {
@@ -217,8 +231,18 @@ export async function excluirCargo(id: string) {
   if (error) throw error;
 }
 
+// Renomeia o cargo (só Desenvolvedor do Sistema e Administradores; o banco confere). Os colaboradores do mesmo setor
+// que tinham o nome antigo passam a ter o novo, para continuarem vendo o descritivo.
+export async function renomearCargo(id: string, nome: string) {
+  const { error } = await db.rpc("renomear_cargo", { p_cargo_id: id, p_nome: nome });
+  if (error) throw error;
+}
+
 export async function listarSetores(): Promise<string[]> {
-  const { data, error } = await db.from("setores").select("nome").order("nome", { ascending: true });
+  const { data, error } = await db
+    .from("setores")
+    .select("nome")
+    .order("nome", { ascending: true });
   if (error) throw error;
   return (data ?? []).map((setor: { nome: string }) => setor.nome);
 }
@@ -226,7 +250,9 @@ export async function listarSetores(): Promise<string[]> {
 // O cargo tem algum conteúdo de descritivo cadastrado?
 export function temDescritivo(cargo: Cargo) {
   const d = cargo.descritivoDetalhes;
-  const campos = (Object.keys(d) as (keyof DescritivoDetalhes)[]).filter((k) => k !== "extras" && k !== "revisao");
+  const campos = (Object.keys(d) as (keyof DescritivoDetalhes)[]).filter(
+    (k) => k !== "extras" && k !== "revisao",
+  );
   return (
     cargo.descritivo.trim() !== "" ||
     d.extras.length > 0 ||
