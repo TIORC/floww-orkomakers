@@ -306,6 +306,36 @@ async function dadosDoCadastro(): Promise<Map<string, DadosCadastro>> {
   }
 }
 
+function paraEspelho(e: LinhaEspelho): EspelhoSalvo {
+  return {
+    id: e.id,
+    funcionario: e.colaborador_nome,
+    cargo: e.colaborador_cargo,
+    departamento: limparDepartamento(e.colaborador_departamento),
+    periodoInicio: e.periodo_inicio,
+    periodoFim: e.periodo_fim,
+    mes: e.mes_referencia.slice(0, 7),
+    horasExtras: e.horas_extras_min,
+    horasFaltas: e.horas_faltas_min,
+    trabalhado: e.horas_trabalhadas_min,
+    saldoAnterior: e.saldo_anterior_min ?? 0,
+    saldoManual: e.saldo_anterior_min,
+    pagarDescontar: e.horas_pagar_desc_min,
+    compensar: e.horas_compensar_min,
+    observacao: e.observacao,
+  };
+}
+
+// Contas de teste (nome com "teste") ficam fora do banco de horas. Cargo e departamento vêm do cadastro.
+async function prepararEspelhos(linhas: LinhaEspelho[]): Promise<EspelhoSalvo[]> {
+  const espelhos = linhas.filter((e) => !ehContaDeTeste(e.colaborador_nome)).map(paraEspelho);
+  try {
+    return completarComCadastro(espelhos, await dadosDoCadastro());
+  } catch {
+    return espelhos;
+  }
+}
+
 export async function carregarEspelhos(): Promise<EspelhoSalvo[]> {
   const { data, error } = await db
     .from("banco_horas_espelhos")
@@ -313,33 +343,22 @@ export async function carregarEspelhos(): Promise<EspelhoSalvo[]> {
     .order("mes_referencia", { ascending: false })
     .order("colaborador_nome", { ascending: true });
   if (error) throw error;
+  return prepararEspelhos((data ?? []) as LinhaEspelho[]);
+}
 
-  // Contas de teste (nome com "teste") ficam fora do banco de horas.
-  const espelhos = ((data ?? []) as LinhaEspelho[])
-    .filter((e) => !ehContaDeTeste(e.colaborador_nome))
-    .map((e) => ({
-      id: e.id,
-      funcionario: e.colaborador_nome,
-      cargo: e.colaborador_cargo,
-      departamento: limparDepartamento(e.colaborador_departamento),
-      periodoInicio: e.periodo_inicio,
-      periodoFim: e.periodo_fim,
-      mes: e.mes_referencia.slice(0, 7),
-      horasExtras: e.horas_extras_min,
-      horasFaltas: e.horas_faltas_min,
-      trabalhado: e.horas_trabalhadas_min,
-      saldoAnterior: e.saldo_anterior_min ?? 0,
-      saldoManual: e.saldo_anterior_min,
-      pagarDescontar: e.horas_pagar_desc_min,
-      compensar: e.horas_compensar_min,
-      observacao: e.observacao,
-    }));
+// Espelhos dos colaboradores dos setores que quem está logado lidera. A função do banco confere o vínculo em
+// setor_gestores e responde erro para quem não é gestor de setor. A tabela não libera esses espelhos para o líder.
+export async function carregarEspelhosDoSetor(): Promise<EspelhoSalvo[]> {
+  const { data, error } = await db.rpc("get_banco_horas_do_setor");
+  if (error) throw error;
+  return prepararEspelhos((data ?? []) as LinhaEspelho[]);
+}
 
-  try {
-    return completarComCadastro(espelhos, await dadosDoCadastro());
-  } catch {
-    return espelhos;
-  }
+// Junta listas de espelhos sem repetir: o próprio espelho pode vir da tabela e também da função do setor.
+export function juntarEspelhos(...listas: EspelhoSalvo[][]): EspelhoSalvo[] {
+  const porId = new Map<string, EspelhoSalvo>();
+  for (const lista of listas) for (const e of lista) if (!porId.has(e.id)) porId.set(e.id, e);
+  return [...porId.values()];
 }
 
 const TAMANHO_LOTE = 100;
@@ -495,15 +514,8 @@ type LinhaDia = {
   observacao: string;
 };
 
-// Os dias de um espelho, em ordem de data. Vazio quando o PDF foi importado antes de o detalhe ser guardado.
-export async function carregarDias(espelhoId: string): Promise<DiaSalvo[]> {
-  const { data, error } = await db
-    .from("banco_horas_dias")
-    .select("*")
-    .eq("espelho_id", espelhoId)
-    .order("data", { ascending: true });
-  if (error) throw error;
-  return ((data ?? []) as LinhaDia[]).map((d) => ({
+function paraDia(d: LinhaDia): DiaSalvo {
+  return {
     id: d.id,
     dataIso: String(d.data).slice(0, 10),
     data: `${d.data.slice(8, 10)}/${d.data.slice(5, 7)}`,
@@ -513,7 +525,26 @@ export async function carregarDias(espelhoId: string): Promise<DiaSalvo[]> {
     horasFaltas: d.horas_faltas_min,
     tratamento: d.tratamento,
     observacao: d.observacao,
-  }));
+  };
+}
+
+// Os dias de um espelho, em ordem de data. Vazio quando o PDF foi importado antes de o detalhe ser guardado.
+// "doSetor": o espelho é de um colaborador dos setores que quem está logado lidera; os dias vêm pela função do banco.
+export async function carregarDias(espelhoId: string, doSetor = false): Promise<DiaSalvo[]> {
+  if (doSetor) {
+    const { data, error } = await db.rpc("get_banco_horas_dias_do_setor", {
+      p_espelho_id: espelhoId,
+    });
+    if (error) throw error;
+    return ((data ?? []) as LinhaDia[]).map(paraDia);
+  }
+  const { data, error } = await db
+    .from("banco_horas_dias")
+    .select("*")
+    .eq("espelho_id", espelhoId)
+    .order("data", { ascending: true });
+  if (error) throw error;
+  return ((data ?? []) as LinhaDia[]).map(paraDia);
 }
 
 export async function atualizarTratamentoDoDia(id: string, tratamento: string) {

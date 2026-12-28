@@ -14,14 +14,17 @@ import {
   baixarBackupBancoDeHoras,
   bancoDeHoras,
   carregarEspelhos,
+  carregarEspelhosDoSetor,
   encadearSaldos,
   excluirEspelho,
+  juntarEspelhos,
   rotuloMes,
   salvarEspelhos,
   zerarMesBancoDeHoras,
   type CampoEditavel,
   type EspelhoSalvo,
 } from "@/lib/banco-horas";
+import { listarSetoresGerenciados } from "@/lib/setores";
 import {
   formatarHorario,
   formatarHorarioComSinal,
@@ -208,8 +211,7 @@ function BancoDeHorasPage() {
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(null);
   const [colaboradorEscolhido, setColaboradorEscolhido] = useState(TODOS);
   const [regiaoEscolhida, setRegiaoEscolhida] = useState(TODOS);
-  // Quem gerencia vê todas as regiões; gestor vê a própria região (o banco já filtra no servidor).
-  const veEquipe = gerencia || usuario?.nivelAcesso === "gestor";
+  const [setorEscolhido, setSetorEscolhido] = useState(TODOS);
   const [fazendoBackup, setFazendoBackup] = useState(false);
   const [zerando, setZerando] = useState(false);
   const podeBackupEZerar = podeZerarBancoDeHoras(usuario);
@@ -239,10 +241,39 @@ function BancoDeHorasPage() {
     return diasDeBatidasCompletas(batidasUsuario.data ?? []).filter((d) => !doPdf.has(d.data));
   }, [batidasUsuario.data, diasPdfUsuario.data]);
 
+  // Setores que a pessoa lidera (setor_gestores). Quem lidera vê os colaboradores desses setores, de todos eles.
+  const setoresDoLider = useQuery({
+    queryKey: ["setores-gerenciados", emailUsuario],
+    queryFn: () => listarSetoresGerenciados(emailUsuario),
+    enabled: !!emailUsuario,
+  });
+  const setores = useMemo(() => setoresDoLider.data ?? [], [setoresDoLider.data]);
+  const lidera = setores.length > 0;
+  // Os colaboradores dos setores liderados vêm pela função do banco (a tabela não libera para o líder).
+  const consultaSetor = useQuery({
+    queryKey: [...CHAVE_CONSULTA, "setor"],
+    queryFn: carregarEspelhosDoSetor,
+    enabled: lidera,
+  });
+  const idsDoSetor = useMemo(
+    () => new Set((consultaSetor.data ?? []).map((e) => e.id)),
+    [consultaSetor.data],
+  );
+  // Gestor vê a região (o banco já filtra); líder de setor vê a equipe dos setores que lidera.
+  const veRegiao = gerencia || usuario?.nivelAcesso === "gestor";
+  const veEquipe = veRegiao || lidera;
+
   // Saldo anterior de cada mês = banco de horas do mês anterior, a menos que o RH tenha digitado outro valor.
   const espelhos = useMemo(
-    () => encadearSaldos(aplicarBatidasNoBanco(consulta.data ?? [], nomesUsuario, diasSemPdf)),
-    [consulta.data, nomesUsuario, diasSemPdf],
+    () =>
+      encadearSaldos(
+        aplicarBatidasNoBanco(
+          juntarEspelhos(consulta.data ?? [], consultaSetor.data ?? []),
+          nomesUsuario,
+          diasSemPdf,
+        ),
+      ),
+    [consulta.data, consultaSetor.data, nomesUsuario, diasSemPdf],
   );
 
   // Quando um período novo começa (21/10 para o ciclo 21/09 a 20/10), abre o período para todos, zerado.
@@ -273,14 +304,17 @@ function BancoDeHorasPage() {
         meses[0] ??
         TODOS);
 
+  const setor = setores.includes(setorEscolhido) ? setorEscolhido : TODOS;
+
   const espelhosDoMes = useMemo(
     () =>
       espelhos.filter(
         (e) =>
           (mes === TODOS || e.mes === mes) &&
+          (setor === TODOS || e.departamento === setor) &&
           (regiaoEscolhida === TODOS || e.regiao === regiaoEscolhida),
       ),
-    [espelhos, mes, regiaoEscolhida],
+    [espelhos, mes, setor, regiaoEscolhida],
   );
   const colaboradores = useMemo(
     () =>
@@ -482,7 +516,9 @@ function BancoDeHorasPage() {
           <p className="mt-2 max-w-2xl text-sm text-white/80">
             {gerencia
               ? "Importe os espelhos de ponto em PDF, quantos quiser de uma vez, um por colaborador. O espelho calcula as horas extras, faltas e trabalhadas; saldo anterior, horas a pagar/descontar, horas para compensar e observações você digita na própria tabela, como numa planilha. Tudo fica salvo. O saldo anterior é calculado sozinho (banco de horas do mês anterior) e cada mês novo abre zerado; digite na célula só se precisar corrigir."
-              : "Aqui aparecem as suas horas do banco de horas: horas extras, faltas, trabalhadas e o saldo do mês. Clique no seu nome para ver o espelho de ponto dia a dia."}
+              : lidera
+                ? "Aqui aparecem as suas horas e as dos colaboradores dos setores que você lidera: horas extras, faltas, trabalhadas e o saldo do mês. Filtre por setor ou por colaborador. Clique no nome para ver o espelho de ponto dia a dia."
+                : "Aqui aparecem as suas horas do banco de horas: horas extras, faltas, trabalhadas e o saldo do mês. Clique no seu nome para ver o espelho de ponto dia a dia."}
           </p>
         </header>
 
@@ -531,7 +567,27 @@ function BancoDeHorasPage() {
               ))}
             </select>
           </div>
-          {veEquipe && (
+          {lidera && (
+            <div className="grid gap-2">
+              <label htmlFor="filtro-setor" className="text-sm font-semibold text-white">
+                Setor
+              </label>
+              <select
+                id="filtro-setor"
+                value={setor}
+                onChange={(evento) => setSetorEscolhido(evento.target.value)}
+                className={cn(CAMPO, "min-w-[14rem]")}
+              >
+                <option value={TODOS}>Todos os setores</option>
+                {setores.map((nome) => (
+                  <option key={nome} value={nome}>
+                    {nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {veRegiao && (
             <div className="grid gap-2">
               <label htmlFor="filtro-regiao" className="text-sm font-semibold text-white">
                 Região
@@ -648,13 +704,15 @@ function BancoDeHorasPage() {
             chaveLinha={(linha) => linha.id}
             aoEditar={editar}
             vazio={
-              consulta.isPending
+              consulta.isPending || (lidera && consultaSetor.isPending)
                 ? "Carregando…"
-                : consulta.isError
+                : consulta.isError || consultaSetor.isError
                   ? "Não consegui carregar o banco de horas. Verifique se você tem acesso de Administrador."
                   : gerencia
                     ? "Nenhum espelho importado ainda. Importe os PDFs para ver o cálculo."
-                    : "Ainda não há horas do banco de horas registradas para você."
+                    : lidera
+                      ? "Ainda não há horas do banco de horas registradas para você nem para os colaboradores dos seus setores."
+                      : "Ainda não há horas do banco de horas registradas para você."
             }
             rodape={
               <tr className="font-semibold text-white">
@@ -691,6 +749,7 @@ function BancoDeHorasPage() {
         espelho={espelhoAberto}
         aoFechar={() => setEspelhoAberto(null)}
         podeEditar={gerencia}
+        daSetor={idsDoSetor.has(espelhoAberto?.id ?? "")}
         diasSemPdf={diasSemPdf}
       />
     </div>

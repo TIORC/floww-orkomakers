@@ -27,6 +27,8 @@ type Props = {
   podeEditar: boolean;
   // Dias do bater ponto que o PDF não cobre. Entram na tabela quando caem no período do espelho.
   diasSemPdf: DiaRegistrado[];
+  // Espelho de um colaborador dos setores que quem está logado lidera: os dias vêm pela função do banco.
+  daSetor?: boolean;
 };
 
 const VAZIO = <span className="text-white/40">—</span>;
@@ -91,7 +93,13 @@ const COLUNAS: ColunaGrade<DiaSalvo>[] = [
 ];
 
 // Espelho de ponto de uma pessoa, dia a dia, aberto ao clicar no nome dela na planilha do banco de horas.
-export function EspelhoDiaADiaDialog({ espelho, aoFechar, podeEditar, diasSemPdf }: Props) {
+export function EspelhoDiaADiaDialog({
+  espelho,
+  aoFechar,
+  podeEditar,
+  diasSemPdf,
+  daSetor = false,
+}: Props) {
   const clienteConsultas = useQueryClient();
   const colunas = useMemo(
     () => COLUNAS.map((c) => (c.chave === "tratamento" ? { ...c, editavel: podeEditar } : c)),
@@ -99,8 +107,8 @@ export function EspelhoDiaADiaDialog({ espelho, aoFechar, podeEditar, diasSemPdf
   );
   const chave = useMemo(() => ["banco-de-horas-dias", espelho?.id], [espelho?.id]);
   const consulta = useQuery({
-    queryKey: chave,
-    queryFn: () => carregarDias(espelho?.id ?? ""),
+    queryKey: [...chave, daSetor],
+    queryFn: () => carregarDias(espelho?.id ?? "", daSetor),
     enabled: !!espelho,
   });
   const diasDoPdf = useMemo(() => consulta.data ?? [], [consulta.data]);

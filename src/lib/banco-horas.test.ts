@@ -5,6 +5,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import {
   completarComCadastro,
   encadearSaldos,
+  juntarEspelhos,
   maisRecentesSemSobreposicao,
   normalizarNome,
   novosPeriodos,
@@ -32,9 +33,15 @@ const espelho = (funcionario: string, departamento = ""): EspelhoSalvo => ({
 
 describe("completarComCadastro", () => {
   const cadastro = new Map([
-    [normalizarNome("Eduarda Vitória dos Santos de Jesus"), { departamento: "Fiscal", cargo: "Analista Fiscal", desligado: false }],
+    [
+      normalizarNome("Eduarda Vitória dos Santos de Jesus"),
+      { departamento: "Fiscal", cargo: "Analista Fiscal", desligado: false },
+    ],
     [normalizarNome("Sem Cargo"), { departamento: "TI", cargo: "", desligado: false }],
-    [normalizarNome("Ex Funcionario"), { departamento: "Fiscal", cargo: "Fiscal", desligado: true }],
+    [
+      normalizarNome("Ex Funcionario"),
+      { departamento: "Fiscal", cargo: "Fiscal", desligado: true },
+    ],
   ]);
 
   it("preenche pelo cadastro ignorando acento, maiúsculas e espaços", () => {
@@ -45,7 +52,12 @@ describe("completarComCadastro", () => {
 
   it("cargo e departamento do cadastro valem mais que os do arquivo", () => {
     const [e] = completarComCadastro(
-      [{ ...espelho("EDUARDA VITORIA DOS SANTOS DE JESUS", "Social Media"), cargo: "Social Media Jr" }],
+      [
+        {
+          ...espelho("EDUARDA VITORIA DOS SANTOS DE JESUS", "Social Media"),
+          cargo: "Social Media Jr",
+        },
+      ],
       cadastro,
     );
     expect(e?.departamento).toBe("Fiscal");
@@ -64,7 +76,10 @@ describe("completarComCadastro", () => {
   });
 
   it("tira do banco de horas quem foi desligado no cadastro", () => {
-    const lista = completarComCadastro([espelho("EX FUNCIONARIO"), espelho("FULANO DE TAL")], cadastro);
+    const lista = completarComCadastro(
+      [espelho("EX FUNCIONARIO"), espelho("FULANO DE TAL")],
+      cadastro,
+    );
     expect(lista.map((e) => e.funcionario)).toEqual(["FULANO DE TAL"]);
   });
 
@@ -204,5 +219,21 @@ describe("maisRecentesSemSobreposicao", () => {
     const novembro = pdf("ANA SOUZA", "2026-10-21", "2026-11-20");
     const bia = pdf("BIA LIMA", "2026-10-21", "2026-11-20");
     expect(maisRecentesSemSobreposicao([outubro, novembro, bia])).toEqual([outubro, novembro, bia]);
+  });
+});
+
+describe("juntarEspelhos", () => {
+  it("junta a tabela e a função do setor sem repetir o mesmo espelho", () => {
+    const proprio = espelho("LIDER TI");
+    const doSetor = espelho("ANA TESTE", "TI");
+    const repetido = espelho("LIDER TI");
+    expect(juntarEspelhos([proprio], [doSetor, repetido]).map((e) => e.id)).toEqual([
+      "LIDER TI",
+      "ANA TESTE",
+    ]);
+  });
+
+  it("devolve lista vazia quando não há nada", () => {
+    expect(juntarEspelhos([], [])).toEqual([]);
   });
 });
