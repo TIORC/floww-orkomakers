@@ -18,30 +18,36 @@ export type Database = {
         Row: {
           curso_id: string
           descricao: string
+          drive_id: string | null
           duracao_min: number
+          fonte: string
           id: string
           ordem: number
           titulo: string
-          youtube_id: string
+          youtube_id: string | null
         }
         ComputedFields: never
         Insert: {
           curso_id: string
           descricao?: string
+          drive_id?: string | null
           duracao_min?: number
+          fonte?: string
           id?: string
           ordem?: number
           titulo: string
-          youtube_id: string
+          youtube_id?: string | null
         }
         Update: {
           curso_id?: string
           descricao?: string
+          drive_id?: string | null
           duracao_min?: number
+          fonte?: string
           id?: string
           ordem?: number
           titulo?: string
-          youtube_id?: string
+          youtube_id?: string | null
         }
         Relationships: [
           {
@@ -1709,6 +1715,68 @@ export type Database = {
           },
         ]
       }
+      onboarding_tarefas: {
+        Row: {
+          aprendizados: string
+          atualizado_em: string
+          colaborador_email: string
+          concluida_em: string | null
+          progresso: string
+          tarefa: string
+        }
+        ComputedFields: never
+        Insert: {
+          aprendizados?: string
+          atualizado_em?: string
+          colaborador_email: string
+          concluida_em?: string | null
+          progresso?: string
+          tarefa: string
+        }
+        Update: {
+          aprendizados?: string
+          atualizado_em?: string
+          colaborador_email?: string
+          concluida_em?: string | null
+          progresso?: string
+          tarefa?: string
+        }
+        Relationships: []
+      }
+      pdi_exclusoes: {
+        Row: {
+          colaborador_email: string
+          excluido_em: string
+          gestor_email: string
+          id: string
+          motivo: string
+          plano_categoria: string | null
+          plano_tipo: string | null
+          plano_titulo: string
+        }
+        ComputedFields: never
+        Insert: {
+          colaborador_email: string
+          excluido_em?: string
+          gestor_email: string
+          id?: string
+          motivo: string
+          plano_categoria?: string | null
+          plano_tipo?: string | null
+          plano_titulo?: string
+        }
+        Update: {
+          colaborador_email?: string
+          excluido_em?: string
+          gestor_email?: string
+          id?: string
+          motivo?: string
+          plano_categoria?: string | null
+          plano_tipo?: string | null
+          plano_titulo?: string
+        }
+        Relationships: []
+      }
       pdi_objetivos: {
         Row: {
           bloco: string | null
@@ -2057,6 +2125,33 @@ export type Database = {
         }
         Relationships: []
       }
+      setor_gestores: {
+        Row: {
+          criado_em: string
+          gestor_email: string
+          setor_nome: string
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          gestor_email: string
+          setor_nome: string
+        }
+        Update: {
+          criado_em?: string
+          gestor_email?: string
+          setor_nome?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "setor_gestores_setor_nome_fkey"
+            columns: ["setor_nome"]
+            isOneToOne: false
+            referencedRelation: "setores"
+            referencedColumns: ["nome"]
+          },
+        ]
+      }
       setores: {
         Row: {
           criado_em: string
@@ -2350,6 +2445,10 @@ export type Database = {
         Args: { email_caller: string; evento_id: string }
         Returns: undefined
       }
+      excluir_pdi_liderado: {
+        Args: { p_motivo: string; p_plano_id: string }
+        Returns: undefined
+      }
       feedback_destinatario: {
         Args: { p_feedback_id: string }
         Returns: boolean
@@ -2357,6 +2456,47 @@ export type Database = {
       feedback_participante: {
         Args: { p_feedback_id: string }
         Returns: boolean
+      }
+      get_banco_horas_dias_do_setor: {
+        Args: { p_espelho_id: string }
+        Returns: {
+          atualizado_em: string
+          data: string
+          dia_semana: string
+          espelho_id: string
+          horas_compensar_min: number
+          horas_extras_min: number
+          horas_faltas_min: number
+          id: string
+          observacao: string
+          trabalhado_min: number
+          tratamento: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "banco_horas_dias"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      get_banco_horas_do_setor: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          colaborador_cargo: string
+          colaborador_departamento: string
+          colaborador_nome: string
+          horas_compensar_min: number
+          horas_extras_min: number
+          horas_faltas_min: number
+          horas_pagar_desc_min: number
+          horas_trabalhadas_min: number
+          id: string
+          mes_referencia: string
+          observacao: string
+          periodo_fim: string
+          periodo_inicio: string
+          saldo_anterior_min: number
+        }[]
       }
       inscricao_vaga_publica: { Args: { p_vaga: string }; Returns: Json }
       listar_agenda_eventos: {
@@ -2409,13 +2549,22 @@ export type Database = {
         Returns: {
           categoria: string
           colaborador_email: string
+          departamento: string
           quantidade: number
           situacao: string
         }[]
       }
+      pode_administrar_setores: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       pode_gerir_academy: { Args: Record<PropertyKey, never>; Returns: boolean }
       pode_gerir_banco_de_horas: {
         Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      pode_gerir_liderado: {
+        Args: { p_colaborador_email: string }
         Returns: boolean
       }
       pode_ver_ferias_de: { Args: { p_email: string }; Returns: boolean }
